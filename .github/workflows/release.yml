@@ -1,0 +1,135 @@
+# Builds Pipeline Watch for Windows and Linux and publishes one GitHub release whenever a version tag is pushed:
+#
+#   git tag v1.0.9
+#   git push origin v1.0.9
+#
+# Release files:
+#   PipelineWatch.exe                          Windows app
+#   pipelinewatch_amd64.deb                    Linux installer (Ubuntu/Debian)
+#   PipelineWatch-linux-x64.tar.gz             Linux app + install.sh (any distro, installs for your user)
+# (no version in the names, so the website's ".../releases/latest/download/..." links always get the newest)
+#   PipelineWatch-linux-x64                    Linux binary used by the in-app updater
+#
+# Running apps (v1.0.2+ on Windows, all Linux versions) pick the new release up within 6 hours, or on their next start.
+# Tags with a dash (e.g. v1.0.9-test.1) become pre-releases, which the app's update check ignores.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # create the release and upload the files
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      prerelease: ${{ steps.ver.outputs.prerelease }}
+    steps:
+      - name: Work out version from tag
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not like v1.2.3 or v1.2.3-test"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build exe
+        shell: bash
+        run: dotnet publish PipelineWatch.csproj -c Release -o publish -p:Version=${{ needs.version.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: publish/PipelineWatch.exe
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Linux app
+        run: dotnet publish linux/PipelineWatch.Linux.csproj -c Release -o publish-linux -p:Version=${{ needs.version.outputs.version }}
+      - name: Build .deb and .tar.gz
+        run: bash linux/packaging/build-packages.sh "${{ needs.version.outputs.version }}" publish-linux/PipelineWatch dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [version, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Check the files
+        id: check
+        run: |
+          cd files
+          for f in PipelineWatch.exe PipelineWatch-linux-x64; do
+            test -f "$f" || { echo "::error::$f was not built"; exit 1; }
+            # Never ship a token inside the app (Config.cs must stay empty).
+            if grep -aqE 'glpat-[0-9A-Za-z_-]{10,}|github_pat_|ghp_[0-9A-Za-z]{20,}' "$f"; then
+              echo "::error::A token string was found inside $f. Empty GitLabToken in Config.cs."; exit 1
+            fi
+          done
+          ls -la
+          { echo "sums<<EOF"; sha256sum * ; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          V="${{ needs.version.outputs.version }}"
+          cat > notes.md <<EOF
+          ### Update
+          Already running Pipeline Watch? Click **⬆ Update to ${TAG}** in the top bar, or **Settings → Updates → Install**.
+
+          ### New install — or see the download page: https://veekash2.github.io/Work-Alert-Manager/
+          **Windows 10/11 (x64):** download **PipelineWatch.exe** and run it. Needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+          **Linux (Ubuntu 22.04+ / Debian 12+, x64):** download **pipelinewatch_amd64.deb** and run
+          \`sudo apt install ./pipelinewatch_amd64.deb\` — then start *Pipeline Watch* from your app menu.
+          Fedora and other distros, or no sudo: download **PipelineWatch-linux-x64.tar.gz**, unpack it and run \`./install.sh\`
+          (installs for your user, and can update itself).
+
+          ### SHA-256
+          \`\`\`
+          ${{ steps.check.outputs.sums }}
+          \`\`\`
+          EOF
+          FLAGS="--latest"
+          if [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then FLAGS="--prerelease --latest=false"; fi
+          gh release create "$TAG" files/* \
+            --title "Pipeline Watch ${TAG}" \
+            --notes-file notes.md --generate-notes \
+            --verify-tag $FLAGS

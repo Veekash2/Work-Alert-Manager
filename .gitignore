@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+publish/
+publish-linux/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Never commit local settings or secrets
+settings.json
+log.json
+*.env

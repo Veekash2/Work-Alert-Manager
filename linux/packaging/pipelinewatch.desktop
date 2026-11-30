@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pipeline Watch
+GenericName=Pipeline monitor
+Comment=Watches GitLab pipelines, staging deploys and staging-sync emails; alarms when something breaks
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=PipelineWatch

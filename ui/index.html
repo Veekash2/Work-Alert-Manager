@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pipeline Watch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#141416; --sidebar:#18181a; --panel:#1e1e21; --card:#232327; --card2:#1b1b1e;
+  --border:#2f2f35; --border-strong:#3c3c44; --text:#f3f3f5; --muted:#9b9ba5; --faint:#6c6c75;
+  --hover:#2a2a2f; --nav-active:#2b2b31;
+  --p-blue:#d7e1ec; --p-mint:#d8e9d1; --p-cream:#fbf0b9; --p-lav:#e4daf4; --p-pink:#f7d3d3; --p-ink:#18181a; --p-ink-muted:#4a4a52;
+  --green:#3ddc84; --green-bg:rgba(61,220,132,.12); --red:#ff5b5b; --red-solid:#d93636; --red-bg:rgba(255,91,91,.13);
+  --blue:#6aa8ff; --blue-bg:rgba(106,168,255,.14); --amber:#ffc04d; --amber-bg:rgba(255,192,77,.14);
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset;
+}
+:root[data-theme="light"] {
+  --bg:#f3f3f5; --sidebar:#fafafa; --panel:#ffffff; --card:#ffffff; --card2:#f7f7f9;
+  --border:#e4e4ea; --border-strong:#d3d3db; --text:#151517; --muted:#6a6a74; --faint:#9a9aa3;
+  --hover:#f0f0f3; --nav-active:#ececf0;
+  --green:#16a34a; --green-bg:rgba(22,163,74,.1); --red:#dc2626; --red-bg:rgba(220,38,38,.09);
+  --blue:#2563eb; --blue-bg:rgba(37,99,235,.09); --amber:#b45309; --amber-bg:rgba(217,119,6,.12);
+  --shadow:0 1px 2px rgba(0,0,0,.04);
+}
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:Manrope,"Segoe UI Variable Text","Segoe UI",sans-serif; font-size:14px; -webkit-font-smoothing:antialiased; }
+body { display:flex; overflow:hidden; }
+button { font:inherit; color:inherit; cursor:pointer; }
+input,textarea,select { font:inherit; color:var(--text); background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:9px 12px; outline:none; }
+input:focus,textarea:focus,select:focus { border-color:var(--border-strong); }
+a { color:inherit; }
+::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:10px; border:2px solid transparent; background-clip:padding-box; }
+
+/* ---------- sidebar ---------- */
+.sidebar { width:236px; flex:none; background:var(--sidebar); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:18px 14px; gap:4px; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; padding:4px 8px 18px; letter-spacing:-.2px; }
+.brand .logo { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,#f3f3f5,#9b9ba5); display:grid; place-items:center; color:#141416; }
+:root[data-theme="light"] .brand .logo { background:linear-gradient(135deg,#151517,#55555f); color:#fff; }
+.nav-label { font-size:11px; letter-spacing:1.2px; color:var(--faint); font-weight:700; padding:14px 10px 6px; text-transform:uppercase; }
+.nav { display:flex; align-items:center; gap:11px; padding:9px 10px; border-radius:10px; color:var(--muted); font-weight:600; border:1px solid transparent; background:none; text-align:left; width:100%; }
+.nav:hover { background:var(--hover); color:var(--text); }
+.nav.active { background:var(--nav-active); color:var(--text); border-color:var(--border); }
+.nav svg { width:18px; height:18px; flex:none; }
+.nav .count { margin-left:auto; font-size:11px; background:var(--red-solid); color:#fff; border-radius:20px; padding:1px 7px; }
+.toggle-row { display:flex; align-items:center; gap:11px; padding:8px 10px; color:var(--muted); font-weight:600; }
+.toggle-row svg { width:18px; height:18px; }
+.toggle-row span.lbl { flex:1; }
+.switch { width:38px; height:22px; border-radius:20px; background:var(--border); position:relative; border:none; padding:0; flex:none; transition:.2s; }
+.switch::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:.2s; }
+.switch.on { background:var(--green); }
+.switch.on::after { left:19px; }
+.switch.redon.on { background:var(--red-solid); }
+.sidebar .spacer { flex:1; }
+.profile { border-top:1px solid var(--border); padding:14px 8px 0; margin-top:8px; }
+.profile .p1 { font-weight:700; } .profile .p2 { color:var(--muted); font-size:12px; margin-top:2px; }
+.profile .tok { font-size:12px; margin-top:8px; }
+.ok { color:var(--green); } .bad { color:var(--red); }
+
+/* ---------- main ---------- */
+.main { flex:1; display:flex; flex-direction:column; min-width:0; }
+.topbar { height:62px; flex:none; display:flex; align-items:center; gap:12px; padding:0 22px; border-bottom:1px solid var(--border); }
+.search { flex:1; max-width:440px; position:relative; }
+.search input { width:100%; padding-left:36px; border-radius:12px; background:var(--panel); }
+.search svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; color:var(--faint); }
+.search kbd { position:absolute; right:10px; top:50%; transform:translateY(-50%); font-family:inherit; font-size:11px; color:var(--faint); }
+.topbar .grow { flex:1; }
+.pill-btn { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:11px; border:1px solid var(--border); background:var(--panel); font-weight:600; }
+.pill-btn:hover { border-color:var(--border-strong); }
+.pill-btn.light { background:#f3f3f5; color:#141416; border-color:#f3f3f5; }
+:root[data-theme="light"] .pill-btn.light { background:#151517; color:#fff; border-color:#151517; }
+.pill-btn svg { width:16px; height:16px; }
+.pill-btn.upd { background:var(--p-lav); color:var(--p-ink); border-color:var(--p-lav); font-weight:700; }
+.pill-btn.upd:hover { filter:brightness(1.05); }
+.icon-btn { width:36px; height:36px; display:grid; place-items:center; border-radius:10px; border:1px solid transparent; background:none; color:var(--muted); }
+.icon-btn:hover { background:var(--hover); color:var(--text); }
+.checked { color:var(--faint); font-size:12px; }
+.spin { animation:spin 1s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } }
+.content { flex:1; overflow:auto; padding:20px 22px 28px; }
+.page { display:none; } .page.active { display:block; }
+
+/* ---------- hero ---------- */
+.hero { position:relative; overflow:hidden; border-radius:18px; border:1px solid var(--border); padding:28px 30px; min-height:176px;
+  background:radial-gradient(120% 140% at 85% 30%, #3a3a40 0%, #232327 38%, #1a1a1d 70%); color:#f3f3f5; }
+.hero::before { content:""; position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px); background-size:34px 34px; mask-image:linear-gradient(90deg,transparent 30%,#000 75%); }
+.hero.red { background:radial-gradient(120% 140% at 85% 30%, #7a1f1f 0%, #3a1416 40%, #1d1012 75%); border-color:#5a2226; }
+.hero.green { background:radial-gradient(120% 140% at 85% 30%, #24452f 0%, #1f2a23 40%, #18191a 75%); }
+.hero.blue { background:radial-gradient(120% 140% at 85% 30%, #1f3556 0%, #1c2433 40%, #17181b 75%); }
+.hero.alarming { animation:alarm 1s steps(2) infinite; }
+@keyframes alarm { 50% { background:radial-gradient(120% 140% at 85% 30%, #c22a2a 0%, #6a1416 45%, #2a0d0f 80%); } }
+.hero .txt { position:relative; max-width:58%; z-index:1; }
+.hero .eyebrow { font-size:12px; letter-spacing:1px; text-transform:uppercase; color:rgba(255,255,255,.55); font-weight:700; display:flex; align-items:center; gap:8px; }
+.hero h1 { font-size:27px; line-height:1.25; font-weight:600; margin:8px 0 10px; letter-spacing:-.4px; }
+.hero p { margin:0; color:rgba(255,255,255,.72); line-height:1.55; }
+.hero .actions { margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; }
+.hero .hbtn { display:inline-flex; align-items:center; gap:8px; padding:9px 14px; border-radius:11px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); color:#fff; font-weight:600; }
+.hero .hbtn:hover { background:rgba(255,255,255,.14); }
+.hero .hbtn.stop { background:#fff; color:#b91c1c; border-color:#fff; font-weight:800; }
+.hero .hbtn svg { width:16px; height:16px; }
+.bubbles { position:absolute; right:-10px; top:-6px; bottom:-6px; width:44%; z-index:1; }
+.bubble { position:absolute; border-radius:50%; display:grid; place-items:center; text-align:center; font-size:10.5px; font-weight:700; color:#fff; line-height:1.15;
+  background:radial-gradient(circle at 35% 30%, #4a4a52, #26262b); border:1px solid rgba(255,255,255,.1); box-shadow:0 10px 30px rgba(0,0,0,.35); padding:6px; }
+.bubble .ic { font-size:20px; display:block; margin-bottom:2px; }
+.bubble.ok .ic { color:#7af0a8; } .bubble.fail { background:radial-gradient(circle at 35% 30%, #ff6b6b, #a51d1d); border-color:rgba(255,255,255,.3); }
+.bubble.run .ic { color:#8dbbff; } .bubble.wait .ic { color:#c9b6f5; }
+
+/* ---------- stats ---------- */
+h2.sec { font-size:18px; font-weight:600; margin:24px 2px 12px; letter-spacing:-.2px; display:flex; align-items:center; gap:10px; }
+h2.sec .hint { font-size:12px; color:var(--faint); font-weight:500; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.stat.click { cursor:pointer; transition:transform .12s; } .stat.click:hover { transform:translateY(-2px); }
+.stat .sub { font-size:11.5px; color:var(--p-ink-muted); margin-top:4px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.s-peach { background:#f8dcc8; }
+.lastfail { display:flex; align-items:center; gap:14px; border:1px solid var(--border); background:var(--card2); border-radius:14px; padding:14px 16px; margin-bottom:16px; }
+.lastfail .lf-ago { font-size:22px; font-weight:600; white-space:nowrap; }
+.lastfail .lf-d { color:var(--muted); font-size:13px; line-height:1.5; flex:1; }
+.lastfail .lf-d b { color:var(--text); }
+.stat { border-radius:16px; padding:18px 18px 16px; color:var(--p-ink); min-height:128px; display:flex; flex-direction:column; }
+.stat svg { width:24px; height:24px; }
+.stat .num { font-size:31px; font-weight:500; margin-top:auto; letter-spacing:-.5px; }
+.stat .lbl { font-size:13px; color:var(--p-ink-muted); font-weight:600; margin-top:2px; }
+.s-blue { background:var(--p-blue); } .s-mint { background:var(--p-mint); } .s-cream { background:var(--p-cream); } .s-lav { background:var(--p-lav); } .s-pink { background:var(--p-pink); }
+
+/* ---------- panels ---------- */
+.grid2 { display:grid; grid-template-columns:minmax(330px,0.85fr) 1.6fr; gap:14px; margin-top:24px; align-items:start; }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:18px; box-shadow:var(--shadow); min-width:0; }
+.panel-head { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.panel-head h3 { margin:0; font-size:18px; font-weight:600; letter-spacing:-.2px; }
+.panel-head .grow { flex:1; }
+.chk { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:12.5px; font-weight:600; cursor:pointer; user-select:none; }
+.chk input { width:15px; height:15px; accent-color:var(--green); }
+.list { display:flex; flex-direction:column; gap:10px; max-height:640px; overflow:auto; padding-right:2px; }
+.item { border:1px solid var(--border); background:var(--card2); border-radius:14px; padding:13px 14px; cursor:pointer; transition:border-color .15s, background .15s; }
+.item:hover { border-color:var(--border-strong); }
+.item.sel { border-color:var(--text); background:var(--card); }
+.item.failed { border-color:var(--red-solid); background:var(--red-bg); }
+.item .row1 { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+.item .row1 .grow { flex:1; }
+.item .t { font-size:15.5px; font-weight:500; margin:7px 0 5px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.item .d { color:var(--muted); font-size:12.5px; line-height:1.45; }
+.item .d b { color:var(--text); font-weight:600; }
+.item .foot { display:flex; gap:14px; margin-top:9px; font-size:12px; color:var(--faint); align-items:center; }
+.status { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:20px; border:1px solid transparent; white-space:nowrap; }
+.status::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.st-passed { color:var(--green); background:var(--green-bg); border-color:color-mix(in srgb,var(--green) 35%,transparent); }
+.st-failed { color:#fff; background:var(--red-solid); }
+.st-running,.st-queued { color:var(--blue); background:var(--blue-bg); border-color:color-mix(in srgb,var(--blue) 35%,transparent); }
+.st-other { color:var(--amber); background:var(--amber-bg); }
+.st-running::before { animation:pulse 1.2s infinite; } @keyframes pulse { 50% { opacity:.25; } }
+.tag { font-size:11px; font-weight:700; padding:2px 8px; border-radius:7px; background:var(--hover); color:var(--muted); }
+.tag.sched { background:var(--p-lav); color:var(--p-ink); }
+
+/* ---------- job graph ---------- */
+.summary { border-radius:14px; padding:14px 16px; margin-bottom:14px; font-weight:600; line-height:1.45; }
+.summary .big { font-size:16px; font-weight:700; }
+.summary .who { font-weight:500; opacity:.85; margin-top:3px; font-size:13px; }
+.sum-red { background:var(--red-solid); color:#fff; }
+.sum-green { background:var(--p-mint); color:var(--p-ink); }
+.sum-blue { background:var(--p-blue); color:var(--p-ink); }
+.sum-grey { background:var(--card2); border:1px solid var(--border); color:var(--muted); }
+.stages { display:flex; gap:12px; overflow-x:auto; padding-bottom:6px; align-items:flex-start; }
+.stage { flex:none; width:232px; border:1px solid var(--border); background:var(--card2); border-radius:14px; padding:10px; }
+.stage.bad { border-color:var(--red-solid); background:var(--red-bg); }
+.stage-h { display:flex; align-items:center; justify-content:space-between; font-size:11.5px; letter-spacing:1px; text-transform:uppercase; font-weight:800; color:var(--muted); padding:2px 4px 9px; }
+.stage.bad .stage-h { color:var(--red); }
+.job { display:flex; align-items:center; gap:9px; border-radius:10px; padding:9px 10px; margin-bottom:6px; cursor:pointer; border:1px solid transparent; }
+.job:last-child { margin-bottom:0; }
+.job:hover { filter:brightness(1.06); border-color:var(--border-strong); }
+.job .ji { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; flex:none; }
+.job .jn { font-weight:600; font-size:13px; line-height:1.2; word-break:break-word; }
+.job .js { font-size:11.5px; opacity:.75; margin-top:2px; }
+.j-success { background:var(--green-bg); } .j-success .ji { background:var(--green); color:#0c2416; }
+.j-failed { background:var(--red-solid); color:#fff; padding:12px 10px; box-shadow:0 6px 18px rgba(217,54,54,.35); }
+.j-failed .ji { background:#fff; color:var(--red-solid); } .j-failed .jn { font-size:14px; font-weight:800; }
+.j-allowed { background:var(--amber-bg); } .j-allowed .ji { background:var(--amber); color:#2a1c00; }
+.j-running { background:var(--blue-bg); } .j-running .ji { background:var(--blue); color:#fff; animation:pulse 1.2s infinite; }
+.j-manual { background:color-mix(in srgb,var(--p-lav) 18%,transparent); } .j-manual .ji { background:var(--p-lav); color:var(--p-ink); }
+.j-other { background:var(--hover); color:var(--muted); } .j-other .ji { background:var(--border); color:var(--muted); }
+.empty { color:var(--faint); padding:28px; text-align:center; }
+
+/* ---------- activity (MRs) ---------- */
+.activity { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:14px; }
+.act { border-radius:16px; padding:16px 18px; color:var(--p-ink); cursor:pointer; position:relative; transition:transform .12s; }
+.act:hover { transform:translateY(-2px); }
+.act .row1 { display:flex; align-items:center; font-size:12px; color:var(--p-ink-muted); gap:8px; }
+.act .row1 .grow { flex:1; }
+.act .t { font-size:17px; font-weight:500; margin:9px 0 6px; line-height:1.3; }
+.act .d { font-size:12.5px; color:var(--p-ink-muted); line-height:1.5; }
+.act .d b { color:var(--p-ink); }
+.act .chip { display:inline-block; margin-top:11px; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:7px; color:#fff; background:#4c6fff; }
+.act .chip.fail { background:#d93636; } .act .chip.ok { background:#1f8f4e; } .act .chip.run { background:#2563eb; } .act .chip.na { background:#6b6b75; }
+.act .new { position:absolute; top:14px; right:16px; font-size:10.5px; font-weight:800; background:#151517; color:#fff; padding:2px 7px; border-radius:6px; }
+.feed { display:flex; flex-direction:column; gap:10px; max-height:640px; overflow:auto; }
+.feed .act .t { font-size:15px; }
+
+/* ---------- log ---------- */
+.log-item { display:grid; grid-template-columns:120px 1fr auto; gap:14px; align-items:start; border:1px solid var(--border); background:var(--card2); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
+.log-item.open { border-left:4px solid var(--red-solid); }
+.log-item .when { color:var(--muted); font-size:12.5px; line-height:1.5; }
+.log-item .t { font-weight:600; font-size:14.5px; }
+.log-item .who { margin-top:5px; font-size:13px; }
+.log-item .who b { font-weight:700; }
+.log-item .note { color:var(--muted); font-size:12.5px; margin-top:4px; white-space:pre-wrap; }
+.log-item .btns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.sbtn { padding:6px 11px; border-radius:9px; border:1px solid var(--border); background:var(--panel); font-size:12.5px; font-weight:600; }
+.sbtn:hover { border-color:var(--border-strong); }
+.sbtn.danger { color:var(--red); }
+.big-red { display:inline-flex; align-items:center; gap:9px; padding:11px 16px; border-radius:12px; border:none; background:var(--red-solid); color:#fff; font-weight:800; }
+
+/* ---------- settings ---------- */
+.form { display:grid; grid-template-columns:160px 1fr; gap:12px 16px; align-items:center; max-width:720px; }
+.form label { color:var(--muted); font-weight:600; }
+.form .full { grid-column:2; }
+
+.help-box { border:1px solid color-mix(in srgb,var(--amber) 45%,transparent); background:var(--amber-bg); border-radius:12px; padding:12px 14px; line-height:1.6; font-size:13px; }
+.help-box b { color:var(--text); }
+.help-box ol { margin:6px 0 0; padding-left:20px; }
+.help-box ul { margin:2px 0; padding-left:18px; }
+.help-box a { color:var(--blue); }
+
+/* ---------- alarm bar (every page) ---------- */
+.alarm-bar { flex:none; display:flex; align-items:center; gap:14px; padding:12px 22px; background:#c62828; color:#fff; animation:abflash 1s steps(2) infinite; }
+@keyframes abflash { 50% { background:#8e1515; } }
+.alarm-bar .ab-bell { font-size:22px; animation:ring 0.5s ease-in-out infinite alternate; }
+@keyframes ring { from { transform:rotate(-14deg); } to { transform:rotate(14deg); } }
+.alarm-bar .ab-txt { flex:1; font-size:14.5px; }
+.alarm-bar .ab-btn { background:#fff; color:#b71c1c; border:none; border-radius:11px; padding:10px 18px; font-weight:800; font-size:14.5px; }
+.alarm-bar .ab-btn:hover { background:#ffecec; }
+.alarm-bar .ab-hint { font-size:12px; opacity:.8; }
+
+/* ---------- staging deploys ---------- */
+.stg { display:grid; grid-template-columns:1.35fr 1fr; gap:14px; align-items:start; }
+.stg .panel.s-ok { border-color:color-mix(in srgb,var(--green) 45%,var(--border)); }
+.stg .panel.s-bad { border-color:var(--red-solid); background:linear-gradient(180deg,var(--red-bg),var(--panel) 60%); }
+.stg .panel.s-warn { border-color:color-mix(in srgb,var(--amber) 55%,var(--border)); }
+.stg .panel.s-run { border-color:var(--blue); }
+.dep-top { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:12.5px; }
+.dep-title { font-size:19px; font-weight:500; margin:10px 0 4px; line-height:1.3; }
+.dep-sub { color:var(--muted); font-size:13px; line-height:1.5; }
+.dep-sub b { color:var(--text); font-weight:600; }
+.chain { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:16px 0 4px; }
+.chain .arrow { color:var(--faint); font-size:13px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:10px; font-size:12.5px; font-weight:600; cursor:pointer; border:1px solid transparent; }
+.chip:hover { filter:brightness(1.08); }
+.chip.c-success { background:var(--green-bg); color:var(--green); }
+.chip.c-failed { background:var(--red-solid); color:#fff; box-shadow:0 4px 14px rgba(217,54,54,.35); }
+.chip.c-running { background:var(--blue-bg); color:var(--blue); }
+.chip.c-warn { background:var(--amber-bg); color:var(--amber); }
+.chip.c-other { background:var(--hover); color:var(--muted); }
+.chip.c-deploy { border-color:currentColor; font-weight:800; }
+.dep-warn { margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--amber-bg); color:var(--text); font-size:13px; }
+.dep-warn.red { background:var(--red-solid); color:#fff; }
+.mini { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--border); font-size:13px; cursor:pointer; }
+.mini:first-child { border-top:none; }
+.mini .when { color:var(--faint); width:118px; flex:none; font-size:12px; }
+.mini .what { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mini .who { color:var(--muted); font-size:12px; white-space:nowrap; }
+.behind { font-size:13px; padding:10px 12px; border-radius:10px; margin-bottom:10px; }
+.behind.ok { background:var(--green-bg); } .behind.warn { background:var(--amber-bg); }
+.subh { font-size:12px; letter-spacing:1px; text-transform:uppercase; color:var(--faint); font-weight:800; margin:18px 0 4px; }
+@media (max-width:1150px) { .stg { grid-template-columns:1fr; } }
+
+/* ---------- modal ---------- */
+.modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; place-items:center; z-index:50; backdrop-filter:blur(3px); }
+.modal-bg.show { display:grid; }
+.modal { width:480px; max-width:calc(100vw - 40px); background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:22px; }
+.modal h3 { margin:0 0 6px; font-size:18px; font-weight:600; }
+.modal p { color:var(--muted); margin:0 0 14px; line-height:1.5; }
+.modal input,.modal textarea { width:100%; }
+.modal textarea { min-height:90px; resize:vertical; }
+.modal .mbtns { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+.toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:12px; font-weight:600; opacity:0; transition:.25s; pointer-events:none; z-index:60; }
+.toast.show { opacity:1; }
+@media (max-width:1150px) { .grid2 { grid-template-columns:1fr; } .stats { grid-template-columns:repeat(2,1fr); } .hero .txt { max-width:100%; } .bubbles { display:none; } }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand"><div class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5-5-5"/><path d="M12 19h8"/></svg></div>Pipeline Watch</div>
+
+  <div class="nav-label">General</div>
+  <button class="nav active" data-page="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Dashboard</button>
+  <button class="nav" data-page="mrs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V11a4 4 0 0 0-4-4h-3"/><path d="M13 5l-2 2 2 2"/></svg>Merged MRs</button>
+  <button class="nav" data-page="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Failure log<span class="count" id="openCount" style="display:none"></span></button>
+
+  <div class="nav-label">On call</div>
+  <div class="toggle-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg><span class="lbl">Hero today</span><button class="switch redon" id="swHero"></button></div>
+  <div class="toggle-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="lbl">Alarm on red</span><button class="switch" id="swAlarm"></button></div>
+  <button class="nav" id="btnStaging"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>Log staging email</button>
+
+  <div class="nav-label">Settings</div>
+  <div class="toggle-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span class="lbl">Dark mode</span><button class="switch" id="swDark"></button></div>
+  <button class="nav" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+
+  <div class="spacer"></div>
+  <div class="profile">
+    <div class="p1" id="pfProject">—</div>
+    <div class="p2" id="pfBranch">—</div>
+    <div class="tok" id="pfToken"></div>
+    <div class="p2" id="pfVersion" style="margin-top:6px"></div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="q" placeholder="Search MRs, people, jobs…"><kbd>Ctrl F</kbd></div>
+    <div class="grow"></div>
+    <button class="pill-btn upd" id="btnUpdate" style="display:none"></button>
+    <span class="checked" id="lastChecked"></span>
+    <button class="pill-btn light" id="btnCheck"><svg id="checkIc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>Check now</button>
+    <button class="icon-btn" title="Open pipelines in GitLab" id="btnGitlab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></button>
+  </div>
+
+  <div class="alarm-bar" id="alarmBar" style="display:none">
+    <span class="ab-bell">🔔</span>
+    <div class="ab-txt"><b id="alarmState">Alarm sounding</b> — <span id="alarmReason"></span></div>
+    <button class="ab-btn" onclick="send('ack')">🔕 Dismiss alarm</button>
+    <span class="ab-hint">or press Esc</span>
+  </div>
+
+  <div class="content">
+    <!-- DASHBOARD -->
+    <section class="page active" id="page-dash">
+      <div class="hero" id="hero">
+        <div class="txt">
+          <div class="eyebrow" id="heroEyebrow">Main pipeline</div>
+          <h1 id="heroTitle">Checking GitLab…</h1>
+          <p id="heroSub"></p>
+          <div class="actions" id="heroActions"></div>
+        </div>
+        <div class="bubbles" id="bubbles"></div>
+      </div>
+
+      <h2 class="sec">Quick Stats</h2>
+      <div class="stats" id="stats"></div>
+
+      <h2 class="sec">Deploy to staging <span class="hint" id="stgHint"></span></h2>
+      <div class="stg" id="staging"></div>
+
+      <div class="grid2">
+        <div class="panel">
+          <div class="panel-head"><h3>Merge builds</h3><div class="grow"></div><label class="chk"><input type="checkbox" id="chkSched">Scheduled runs</label></div>
+          <div class="list" id="builds"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3 id="jobsTitle">Jobs</h3><div class="grow"></div><button class="sbtn" id="btnOpenPipe">Open in GitLab ↗</button></div>
+          <div id="summary"></div>
+          <div class="stages" id="stages"></div>
+        </div>
+      </div>
+
+      <h2 class="sec">Recent Merges <span class="hint">who merged what — click to open</span></h2>
+      <div class="activity" id="recent"></div>
+    </section>
+
+    <!-- MRS -->
+    <section class="page" id="page-mrs">
+      <div class="panel-head" style="margin-bottom:6px"><h3 style="font-size:22px">Merged MRs</h3><div class="grow"></div><label class="chk"><input type="checkbox" id="chkNotify">Notify me of every merge</label></div>
+      <p style="color:var(--muted);margin:0 0 16px">Every MR merged into the branch, who wrote it, who merged it and whether its build passed.</p>
+      <div class="activity" id="mrGrid"></div>
+    </section>
+
+    <!-- LOG -->
+    <section class="page" id="page-log">
+      <div class="panel-head" style="margin-bottom:6px"><h3 style="font-size:22px">Failure log</h3><div class="grow"></div>
+        <button class="sbtn" id="btnClearResolved" title="Remove the entries marked Resolved, keep the open ones">Clear resolved</button>
+        <button class="sbtn danger" id="btnClearAll" title="Remove every entry from the Failure log">🗑 Clear all</button>
+        <button class="big-red" id="btnStaging2">⚠ Log staging sync failure</button></div>
+      <p style="color:var(--muted);margin:0 0 16px">Every red pipeline and staging-sync email, with who's accountable. Pipeline entries resolve themselves when main goes green.</p>
+      <div id="logList"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <h3 style="font-size:22px;margin:0 0 18px;font-weight:600">Settings</h3>
+      <div class="panel" style="max-width:780px">
+        <div class="form">
+          <label>GitLab URL</label><input id="fHost">
+          <label>Project</label><input id="fProject" placeholder="group/project">
+          <label>Branch</label><input id="fBranch">
+          <label>Check every (s)</label><input id="fPoll" type="number" min="15" max="3600">
+          <span></span><div><button class="pill-btn light" id="btnSave">Save & check</button></div>
+          <label>GitLab token</label><div><span id="fTok"></span> &nbsp; <button class="sbtn" id="btnToken">Change token…</button></div>
+          <label>Theme</label><select id="fTheme"><option>System</option><option>Light</option><option>Dark</option></select>
+          <label>Start with Windows</label><div><button class="switch" id="swStartup"></button></div>
+          <label>Keep a taskbar button</label><div style="display:flex;align-items:center;gap:12px"><button class="switch" id="swTaskbar"></button><span style="color:var(--faint);font-size:12.5px">Off = closing or minimising hides it in the tray (by the clock) only</span></div>
+          <label>Alarm length</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <select id="fAlarmLen"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="600">10 minutes</option><option value="0">Until I dismiss it</option></select>
+            <span style="color:var(--faint);font-size:12.5px">After this the sound stops; the pop-up stays until you dismiss it.</span></div>
+          <label>Alarm sound</label><div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span id="soundName" style="font-weight:600"></span>
+              <button class="sbtn" id="btnSoundPick">🎵 Choose your own…</button>
+              <button class="sbtn" id="btnSoundPreview">▶ Preview</button>
+              <button class="sbtn" id="btnSoundDefault">Use built-in siren</button>
+            </div>
+            <div style="color:var(--faint);font-size:12px;margin-top:6px">MP3, WAV, WMA or M4A. It loops while the alarm sounds. A copy is kept in the app's folder, so moving the original is fine.</div></div>
+          <label>Test alarm</label><div><button class="sbtn" id="btnTest">▶ Show a test alarm (8 s)</button></div>
+          <label class="linux-only" style="display:none">Quit</label><div class="linux-only" style="display:none"><button class="sbtn danger" onclick="if(confirm('Quit Pipeline Watch? It stops watching until you start it again.')) send('quit')">Quit Pipeline Watch</button>
+            <span style="color:var(--faint);font-size:12.5px;margin-left:8px">On Linux, closing the window only minimises it.</span></div>
+        </div>
+      </div>
+
+      <h3 style="font-size:18px;margin:26px 0 6px;font-weight:600">🚀 Staging deploys</h3>
+      <div class="panel" style="max-width:780px">
+        <div class="form">
+          <label>GitLab environment</label><div style="display:flex;gap:8px;align-items:center"><input id="fStgEnv" placeholder="automatic: staging" style="flex:1"><button class="sbtn" id="btnStgEnv">Save</button></div>
+          <span></span><div id="stgEnvState" style="color:var(--muted);font-size:12.5px"></div>
+          <label>Notify on deploys</label><div style="display:flex;align-items:center;gap:12px"><button class="switch" id="swDeploys"></button><span style="color:var(--faint);font-size:12.5px">Started / deployed notifications. Failures always notify (and alarm on hero days).</span></div>
+        </div>
+      </div>
+
+      <h3 style="font-size:18px;margin:26px 0 6px;font-weight:600">⬆ Updates</h3>
+      <p style="color:var(--muted);margin:0 0 14px;max-width:780px;line-height:1.55">The app checks GitHub for a newer release when it starts and every 6 hours.
+        Installing downloads the new exe, swaps it in and restarts — your settings, tokens and log are kept.</p>
+      <div class="panel" style="max-width:780px">
+        <div class="form">
+          <label>Version</label><div id="updStatus"></div>
+          <span></span><div id="updNotes" class="help-box" style="display:none"></div>
+          <span></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pill-btn light" id="btnUpdInstall" style="display:none">Install update</button><button class="sbtn" id="btnUpdCheck">Check for updates</button><button class="sbtn" id="btnUpdPage">Releases on GitHub ↗</button></div>
+          <label>Check automatically</label><div><button class="switch" id="swUpdAuto"></button></div>
+          <label>GitHub token</label><div><span id="ghTokState" style="color:var(--muted)"></span> &nbsp; <button class="sbtn" id="btnGhToken">Set token…</button>
+            <div style="color:var(--faint);font-size:12px;margin-top:6px;line-height:1.5">Only needed because the repo is private and the GitHub CLI isn't signed in on this PC.
+              Create a fine-grained token with <b>Contents: Read-only</b> on Work-Alert-Manager.</div></div>
+        </div>
+      </div>
+
+      <h3 style="font-size:18px;margin:26px 0 6px;font-weight:600">📧 Staging sync emails (Gmail)</h3>
+      <p style="color:var(--muted);margin:0 0 14px;max-width:780px;line-height:1.55">The app reads your inbox (read-only, it never marks anything as read) for
+        <b style="color:var(--text)">[Staging] URGENT</b> emails (optionally only from the sender you set below), logs each one in the Failure log and alerts you (full alarm on hero days).
+        Gmail needs an <b style="color:var(--text)">App Password</b>, not your normal password:
+        <a href="#" onclick="send('open',{url:'https://myaccount.google.com/apppasswords'});return false" style="color:var(--blue)">create one here</a> (needs 2-Step Verification), then paste it below.</p>
+      <div class="panel" style="max-width:780px">
+        <div class="form">
+          <label>Status</label><div id="mailStatus"></div>
+          <span></span><div id="mailHelp" class="help-box" style="display:none"></div>
+          <label>Gmail address</label><input id="fMailUser" placeholder="your Gmail address">
+          <label>App Password</label><input id="fMailPass" type="password" placeholder="16 letters, e.g. abcd efgh ijkl mnop">
+          <label>Only from (optional)</label><input id="fMailFrom" placeholder="e.g. a sender domain — empty = any sender">
+          <span></span><div style="display:flex;gap:8px"><button class="pill-btn light" id="btnMailSave">Connect & check</button><button class="sbtn" id="btnMailCheck">Check now</button><button class="sbtn danger" id="btnMailRemove">Disconnect</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-bg" id="modal"><div class="modal">
+  <h3 id="mTitle"></h3><p id="mText"></p>
+  <input id="mInput" style="display:none"><textarea id="mArea" style="display:none"></textarea>
+  <div class="mbtns"><button class="sbtn" id="mCancel">Cancel</button><button class="pill-btn light" id="mOk">Save</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<!-- Linux has no separate pop-up window: this box is the "Dismiss alarm" pop-up there. -->
+<div class="modal-bg" id="alarmModal"><div class="modal" style="border-color:#d93636;width:520px">
+  <div style="height:6px;border-radius:6px;background:#d93636;margin:-6px 0 16px" id="amStripe"></div>
+  <h3 style="font-size:21px">🚨 <span id="amTitle">Alarm</span></h3>
+  <p id="amText" style="white-space:pre-wrap"></p>
+  <p id="amState" style="font-size:12.5px;color:var(--faint);margin-top:-6px">Esc or Enter also dismisses</p>
+  <div class="mbtns" style="justify-content:flex-start"><button class="big-red" style="font-size:16px;padding:14px 24px" onclick="send('ack')">🔕 Dismiss alarm</button></div>
+</div></div>
+
+<script>
+// Bridge: on Windows the page runs in WebView2 (window.chrome.webview); on Linux in Photino (window.external).
+if (!window.chrome?.webview && window.external?.sendMessage) {
+  const listeners = [];
+  window.chrome = window.chrome || {};
+  window.chrome.webview = {
+    postMessage: m => window.external.sendMessage(JSON.stringify(m)),
+    addEventListener: (type, fn) => listeners.push(fn)
+  };
+  window.external.receiveMessage(s => { let data; try { data = JSON.parse(s); } catch { return; } listeners.forEach(fn => fn({ data })); });
+}
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const send = (cmd, data = {}) => window.chrome?.webview?.postMessage({ cmd, ...data });
+let S = null, page = 'dash', q = '';
+
+// ---------- formatting
+const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) : '';
+const fmtDay = iso => { if (!iso) return ''; const d = new Date(iso), t = new Date(); const y = new Date(); y.setDate(t.getDate()-1);
+  if (d.toDateString() === t.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday:'short', day:'numeric', month:'short' }); };
+const fmtWhen = iso => iso ? `${fmtDay(iso)}, ${fmtTime(iso)}` : '';
+const ago = iso => { if (!iso) return ''; const m = (Date.now() - new Date(iso)) / 60000;
+  if (m < 1) return 'just now'; if (m < 60) return `${Math.round(m)} min ago`; const h = m / 60;
+  if (h < 48) return `${Math.floor(h)}h ${h < 10 ? Math.round(m % 60) + 'm ' : ''}ago`; return `${Math.round(h / 24)} days ago`; };
+const lastFailText = lf => lf ? [lf.jobs?.length ? lf.jobs.join(', ') : null, lf.who || null].filter(Boolean).join(' — ') : '';
+const dur = s => s == null ? '' : s >= 60 ? `${Math.floor(s/60)}m ${Math.round(s%60)}s` : `${Math.round(s)}s`;
+const stCls = st => ({ success:'passed', manual:'passed', failed:'failed', running:'running', pending:'queued', created:'queued', preparing:'queued', waiting_for_resource:'queued' }[st] || 'other');
+const stLabel = st => ({ success:'Passed', manual:'Passed', failed:'Failed', running:'Running', pending:'Queued', created:'Queued', preparing:'Queued', canceled:'Canceled', skipped:'Skipped' }[st] || st);
+const pill = st => `<span class="status st-${stCls(st)}">${stLabel(st)}</span>`;
+const match = (...xs) => !q || xs.join(' ').toLowerCase().includes(q);
+
+// ---------- navigation
+document.querySelectorAll('.nav[data-page]').forEach(b => b.onclick = () => go(b.dataset.page));
+function go(p) { page = p; document.querySelectorAll('.nav[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === p));
+  document.querySelectorAll('.page').forEach(s => s.classList.toggle('active', s.id === 'page-' + p)); }
+
+// ---------- render
+function render() {
+  if (!S) return;
+  const st = S.settings;
+  // theme
+  const dark = st.theme === 'Dark' || (st.theme === 'System' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#swDark').classList.toggle('on', dark);
+  $('#swHero').classList.toggle('on', st.hero);
+  $('#swAlarm').classList.toggle('on', st.alarm);
+  $('#swStartup').classList.toggle('on', st.startup);
+  $('#swTaskbar').classList.toggle('on', st.taskbar);
+  if (document.activeElement !== $('#fAlarmLen')) {
+    const len = String(st.alarmSeconds ?? 30);
+    if (![...$('#fAlarmLen').options].some(o => o.value === len)) $('#fAlarmLen').add(new Option(`${len} seconds`, len));
+    $('#fAlarmLen').value = len;
+  }
+  $('#soundName').textContent = st.alarmSound ? '🎵 ' + st.alarmSound : '🚨 Built-in siren';
+  $('#btnSoundDefault').style.display = st.alarmSound ? '' : 'none';
+  $('#btnSoundPreview').textContent = st.previewing ? '■ Stop' : '▶ Preview';
+  $('#chkSched').checked = st.showScheduled;
+  $('#chkNotify').checked = st.notifyMrs;
+  $('#pfProject').textContent = st.project || 'No project set';
+  $('#pfBranch').textContent = `${st.branch} · every ${st.poll}s`;
+  $('#pfToken').innerHTML = st.token === 'missing' ? '<span class="bad">● No token</span>'
+    : st.token === 'unlocking' ? '<span style="color:var(--amber)">● Token saved, unlocking…</span>'
+    : `<span class="ok">● Token ${st.token}</span>`;
+  $('#fTok').innerHTML = $('#pfToken').innerHTML;
+  if (document.activeElement?.closest('.form') == null) {
+    $('#fHost').value = st.host; $('#fProject').value = st.project; $('#fBranch').value = st.branch; $('#fPoll').value = st.poll; $('#fTheme').value = st.theme;
+  }
+  // staging settings
+  $('#swDeploys').classList.toggle('on', S.staging.notify);
+  if (document.activeElement !== $('#fStgEnv')) $('#fStgEnv').value = S.staging.envSetting || '';
+  $('#stgEnvState').innerHTML = S.staging.error ? `<span class="bad">${esc(S.staging.error)}</span>`
+    : S.staging.env ? `Watching environment <b style="color:var(--text)">${esc(S.staging.env)}</b>${S.staging.envSetting ? '' : ' (found automatically)'}` : 'Looking…';
+
+  // updates
+  const u = S.update;
+  $('#pfVersion').textContent = `Pipeline Watch v${u.current}`;
+  const ub = $('#btnUpdate');
+  ub.style.display = u.available ? '' : 'none';
+  ub.textContent = u.installing ? '⬆ Installing…' : `⬆ Update to ${u.latest}`;
+  ub.disabled = u.installing;
+  $('#updStatus').innerHTML = `You have <b>v${esc(u.current)}</b>` +
+    (u.checking ? ' · <span style="color:var(--faint)">checking…</span>'
+     : u.error ? ` · <span class="bad">${esc(u.error)}</span>`
+     : u.available ? ` · <span style="color:var(--green);font-weight:700">${esc(u.latest)} is available</span>${u.published ? ` <span style="color:var(--faint)">(${fmtWhen(u.published)})</span>` : ''}`
+     : u.latest ? ` · <span class="ok">up to date</span>${u.checkedAt ? ` <span style="color:var(--faint)">· checked ${fmtTime(u.checkedAt)}</span>` : ''}` : '');
+  $('#updNotes').style.display = u.available && u.notes ? '' : 'none';
+  if (u.available && u.notes) $('#updNotes').innerHTML = `<b>What's new in ${esc(u.latest)}</b><div style="white-space:pre-wrap;margin-top:6px">${esc(u.notes.split('### Download')[0].replace(/^#+\s*/gm, '').trim())}</div>`;
+  $('#btnUpdInstall').style.display = u.available ? '' : 'none';
+  $('#btnUpdInstall').textContent = u.installing ? 'Installing…' : `Install ${u.latest ?? 'update'}`;
+  $('#swUpdAuto').classList.toggle('on', u.auto);
+  $('#ghTokState').innerHTML = u.tokenSaved ? '<span class="ok">● saved</span>' : 'not set (uses the GitHub CLI if signed in)';
+
+  const ml = S.mail;
+  $('#mailStatus').innerHTML = !ml.configured ? '<span class="bad">● Not connected</span>'
+    : ml.error ? `<span class="bad">● ${esc(ml.error)}</span>`
+    : `<span class="ok">● Connected as ${esc(ml.user)}</span>${ml.checked ? ` <span style="color:var(--faint)">· checked ${fmtTime(ml.checked)}</span>` : ''}`;
+  if (document.activeElement !== $('#fMailUser') && !$('#fMailUser').value) $('#fMailUser').value = ml.user || '';
+  // The password box is always blank on purpose (it's never shown back) — say clearly that it's saved.
+  $('#fMailPass').placeholder = ml.configured ? '✓ Saved (hidden) — leave empty to keep it' : '16 letters, e.g. abcd efgh ijkl mnop';
+  if (document.activeElement !== $('#fMailFrom')) $('#fMailFrom').value = ml.from || '';
+  // Gmail turned down a normal password → show exactly how to get an App Password.
+  const needsAppPw = ml.error && /application-specific password|app password|invalid credentials/i.test(ml.error);
+  const link = (url, text) => `<a href="#" onclick="send('open',{url:'${url}'});return false">${text}</a>`;
+  $('#mailHelp').style.display = needsAppPw ? '' : 'none';
+  if (needsAppPw) $('#mailHelp').innerHTML = `<b>Gmail needs an App Password, not your normal password.</b>
+    <ol>
+      <li>Open ${link('https://myaccount.google.com/apppasswords', 'myaccount.google.com/apppasswords')}, signed in as <b>${esc(ml.user || 'the address above')}</b>.
+        <ul><li>If it says the setting isn't available, turn on <b>2-Step Verification</b> first at ${link('https://myaccount.google.com/security', 'myaccount.google.com/security')}, then open the link again.</li></ul></li>
+      <li>Name it <b>Pipeline Watch</b> and click <b>Create</b>.</li>
+      <li>Copy the <b>16-letter code</b> Google shows (it's only shown once).</li>
+      <li>Paste it into <b>App Password</b> below and click <b>Connect &amp; check</b>.</li>
+    </ol>`;
+  $('#lastChecked').textContent = S.error ? '⚠ ' + S.error : S.lastChecked ? 'Checked ' + fmtTime(S.lastChecked) : '';
+  $('#lastChecked').className = 'checked' + (S.error ? ' bad' : '');
+  $('#checkIc').classList.toggle('spin', S.polling);
+  const open = S.log.filter(e => !e.resolved).length;
+  $('#openCount').style.display = open ? '' : 'none'; $('#openCount').textContent = open;
+
+  $('#alarmBar').style.display = S.state.alarming ? '' : 'none';
+  $('#alarmReason').textContent = S.state.alarmReason || 'something failed';
+  $('#alarmState').textContent = S.state.silenced ? 'Alarm (sound stopped)' : 'Alarm sounding';
+  $('#alarmBar').style.animation = S.state.silenced ? 'none' : '';
+  // Linux: the big "Dismiss alarm" box stands in for the Windows pop-up window; Quit lives in Settings.
+  const linux = S.platform === 'linux';
+  document.querySelectorAll('.linux-only').forEach(el => el.style.display = linux ? '' : 'none');
+  $('#alarmModal').classList.toggle('show', linux && S.state.alarming);
+  if (linux && S.state.alarming) {
+    $('#amTitle').textContent = S.state.alarmReason || 'Alarm';
+    $('#amText').textContent = S.state.sub || '';
+    $('#amState').textContent = S.state.silenced ? '🔇 Sound stopped — dismiss when you\'ve seen it' : 'Sounding · Esc or Enter also dismisses';
+  }
+  renderHero(); renderStats(); renderStaging(); renderBuilds(); renderJobs(); renderRecent(); renderMrs(); renderLog();
+  if (st.token === 'missing' && !modalOpen) askToken(true);
+}
+
+function renderHero() {
+  const h = $('#hero'), st = S.state;
+  h.className = 'hero ' + ({ red:'red', green:'green', blue:'blue' }[st.level] || '') + (st.alarming ? ' alarming' : '');
+  $('#heroEyebrow').innerHTML = `${esc(S.settings.project)} · ${esc(S.settings.branch)}${S.settings.hero ? ' · <span style="color:#ff8a8a">HERO MODE</span>' : ''}`;
+  const failed = S.failedJobs || [];
+  $('#heroTitle').innerHTML = st.level === 'red'
+    ? `${esc(st.title)}<br><span style="font-size:20px;opacity:.9">✖ ${esc(failed.join(', ') || 'see jobs below')}</span>`
+    : esc(st.title);
+  const lf = S.lastFailed;
+  $('#heroSub').innerHTML = esc(st.sub) + (lf && !lf.isCurrent
+    ? `<br><span style="opacity:.85">Last failed <b>${ago(lf.time)}</b> (${fmtWhen(lf.time)})${lastFailText(lf) ? ' — ' + esc(lastFailText(lf)) : ''}</span>`
+    : lf?.isCurrent ? `<br><span style="opacity:.85">Failing since <b>${fmtTime(lf.time)}</b> (${ago(lf.time)})</span>` : '')
+    + (S.staging?.last?.status === 'running'
+      ? `<br><span style="color:#a9cbff">🚀 Deploying to staging now — started ${ago(S.staging.last.started)} by ${esc(S.staging.last.by)}</span>`
+      : S.staging?.last && (S.staging.last.status === 'failed' || (S.staging.last.failedChecks || []).length) && (Date.now() - new Date(S.staging.last.finished || S.staging.last.started)) < 24 * 3600e3
+      ? `<br><span style="color:#ffb3b3">🚀 Staging deploy ${S.staging.last.status === 'failed' ? 'failed' : 'had failing checks'} ${ago(S.staging.last.finished || S.staging.last.started)}</span>` : '')
+    + (S.mail.last && !S.mail.last.resolved && (Date.now() - new Date(S.mail.last.time)) < 24 * 3600e3
+      ? `<br><span style="color:#ffb3b3">📧 Staging sync failed <b>${ago(S.mail.last.time)}</b> — ${esc(S.mail.last.title.replace(/^Staging: /, ''))}</span>` : '');
+  let a = '';
+  if (st.alarming || st.failingUnacked) a += `<button class="hbtn stop" onclick="send('ack')">🔕 Stop alarm / Acknowledge</button>`;
+  if (S.currentFailedUrl) a += `<button class="hbtn" onclick="send('open',{url:'${esc(S.currentFailedUrl)}'})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M10 14 21 3"/></svg>Open failing pipeline</button>`;
+  else a += `<button class="hbtn" onclick="go('mrs')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>See what got merged</button>`;
+  h.querySelector('.actions').innerHTML = a;
+
+  // bubbles = stages of the selected pipeline
+  const stages = groupStages(S.selected?.jobs || []);
+  const pos = [[8,14,92],[38,4,78],[66,22,96],[20,58,82],[52,52,74],[80,62,84],[0,86,70],[36,88,66]];
+  $('#bubbles').innerHTML = stages.slice(0, pos.length).map((s, i) => {
+    const [l, t, size] = pos[i];
+    const cls = s.failed ? 'fail' : s.running ? 'run' : s.ok === s.jobs.length ? 'ok' : 'wait';
+    const ic = s.failed ? '✖' : s.running ? '⟳' : s.ok === s.jobs.length ? '✔' : '▶';
+    return `<div class="bubble ${cls}" style="left:${l}%;top:${t}%;width:${size}px;height:${size}px" title="${esc(s.name)}"><div><span class="ic">${ic}</span>${esc(s.name.slice(0,10))}</div></div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const x = S.stats;
+  const failing = x.failingJobs;
+  $('#stats').innerHTML = `
+    <div class="stat s-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V11a4 4 0 0 0-4-4h-3"/></svg><div class="num">${x.mergesToday}</div><div class="lbl">Merges today</div></div>
+    <div class="stat s-mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg><div class="num">${x.buildsPassed}/${x.buildsTotal}</div><div class="lbl">Recent merge builds passed</div></div>
+    <div class="stat ${failing ? 's-pink' : 's-cream'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><div class="num">${failing}</div><div class="lbl">${failing ? 'Jobs failing right now' : 'Jobs failing — all clear'}</div></div>
+    <div class="stat s-lav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div class="num" style="font-size:24px">${esc(x.schedText || '—')}</div><div class="lbl">Scheduled runs (merge-back-train)</div></div>
+    ${lastFailCard()}${stagingCard()}`;
+}
+
+function stagingCard() {
+  const m = S.mail;
+  const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>';
+  if (!m.configured) return `<div class="stat click s-blue" onclick="go('settings')">${icon}<div class="num" style="font-size:22px">Connect Gmail</div><div class="lbl">Staging sync emails</div><div class="sub">Click to let the app read the [Staging] URGENT emails</div></div>`;
+  if (m.error) return `<div class="stat click s-pink" onclick="go('settings')">${icon}<div class="num" style="font-size:22px">Can't read mail</div><div class="lbl">Staging sync emails</div><div class="sub">${esc(m.error)}</div></div>`;
+  const l = m.last;
+  if (!l) return `<div class="stat s-mint">${icon}<div class="num" style="font-size:24px">None</div><div class="lbl">Staging sync failures · last 7 days</div></div>`;
+  const recent = !l.resolved && (Date.now() - new Date(l.time)) < 24 * 3600e3;
+  const behind = (l.note.match(/Behind by: (.+)/) || [])[1];
+  return `<div class="stat click ${recent ? 's-pink' : 's-mint'}" onclick="go('log')">${icon}
+    <div class="num" style="font-size:26px">${esc(ago(l.time).replace(' ago', ''))}<span style="font-size:14px;font-weight:600"> ago</span></div>
+    <div class="lbl">Staging sync failed · ${m.today} today, ${m.week} this week</div>
+    <div class="sub">${esc(l.title.replace(/^Staging: /, ''))}${behind ? ' · behind ' + esc(behind) : ''}</div></div>`;
+}
+
+function renderStaging() {
+  const g = S.staging, el = $('#staging');
+  if (!g) { el.innerHTML = ''; return; }
+  $('#stgHint').textContent = g.env ? `GitLab environment “${g.env}”` : '';
+  if (g.error && !g.last) { el.innerHTML = `<div class="panel"><div class="empty" style="padding:14px">⚠ ${esc(g.error)}</div></div>`; return; }
+  if (!g.last) { el.innerHTML = `<div class="panel"><div class="empty" style="padding:14px">Looking for staging deploys…</div></div>`; return; }
+
+  const d = g.last, fc = d.failedChecks || [];
+  const what = d.mr ? esc(d.mr.title) : `Commit ${esc(d.sha.slice(0, 8))}`;
+  const state = d.status === 'running' ? ['s-run', 'running', 'Deploying now']
+    : d.status === 'failed' ? ['s-bad', 'failed', 'Deploy failed']
+    : d.status === 'success' && fc.length ? ['s-warn', 'other', 'Deployed — checks failed']
+    : d.status === 'success' ? ['s-ok', 'passed', 'Deployed'] : ['', 'other', stLabel(d.status)];
+  const whenTxt = d.status === 'running' ? `started ${ago(d.started)}` : `${ago(d.finished || d.started)} · ${fmtWhen(d.finished || d.started)}`;
+  const chain = (g.chain || []).map(j => {
+    const c = j.status === 'success' ? 'success' : j.status === 'failed' ? (j.allowFailure ? 'warn' : 'failed') : ['running','pending','preparing','waiting_for_resource'].includes(j.status) ? 'running' : 'other';
+    const ic = { success:'✓', failed:'✕', warn:'!', running:'⟳', other: j.status === 'manual' ? '▶' : '○' }[c];
+    const label = c === 'warn' ? 'warning (allowed to fail)' : j.status;
+    return `<span class="chip c-${c} ${j.isDeploy ? 'c-deploy' : ''}" title="${esc(j.name)} — ${esc(label)}${j.duration != null ? ' · ' + dur(j.duration) : ''}" onclick="send('open',{url:'${esc(j.url)}'})">${ic} ${esc(j.name)}</span>`;
+  }).join('<span class="arrow">→</span>');
+
+  const recent = (g.recent || []).map(r => `<div class="mini" onclick="send('open',{url:'${esc(r.jobUrl || r.pipelineUrl || '')}'})">
+      <span class="when">${fmtWhen(r.finished || r.started)}</span>${pill(r.status)}
+      <span class="what">${r.mr ? esc(r.mr.title) : 'Commit ' + esc(r.sha.slice(0, 8))}${(r.failedChecks || []).length ? ` <span class="bad">· ${esc(r.failedChecks.join(', '))} failed</span>` : ''}</span>
+      <span class="who">${esc(r.by)}</span></div>`).join('');
+
+  const behindH = g.lastSuccessAt ? (Date.now() - new Date(g.lastSuccessAt)) / 3600e3 : null;
+  const waiting = g.waiting || [];
+  const behind = waiting.length === 0
+    ? `<div class="behind ok">✔ Staging is up to date with the last merge build</div>`
+    : `<div class="behind ${behindH == null || behindH > 24 ? 'warn' : 'ok'}"><b>${waiting.length} build${waiting.length > 1 ? 's' : ''}</b> merged since the last deploy${g.lastSuccessAt ? ` · last successful deploy <b>${ago(g.lastSuccessAt)}</b>` : ''}</div>`;
+  const waitRows = waiting.slice(0, 8).map(w => `<div class="mini" title="Open the pipeline — the deploy-staging button is there" onclick="send('open',{url:'${esc(w.pipelineUrl || '')}'})">
+      <span class="when">${fmtWhen(w.started)}</span>
+      <span class="what">${w.mr ? esc(w.mr.title) : 'Commit ' + esc(w.sha.slice(0, 8))}</span>
+      <span class="who">${esc(w.mr?.author || '')}</span></div>`).join('');
+
+  el.innerHTML = `
+    <div class="panel ${state[0]}">
+      <div class="dep-top"><span class="status st-${state[1]}">${state[2]}</span><span>${whenTxt}</span><span style="flex:1"></span><button class="sbtn" onclick="send('open',{url:'${esc(d.pipelineUrl || d.jobUrl || '')}'})">Open pipeline ↗</button></div>
+      <div class="dep-title">${what}</div>
+      <div class="dep-sub">Deployed by <b>${esc(d.by || '—')}</b>${d.mr ? ` · !${d.mr.iid} by <b>${esc(d.mr.author)}</b>` : ''}${d.pipelineId ? ` · pipeline #${d.pipelineId}` : ''}${d.duration != null ? ` · ⏱ ${dur(d.duration)}` : ''}</div>
+      <div class="chain">${chain || '<span style="color:var(--faint)">loading jobs…</span>'}</div>
+      ${d.status === 'failed' ? `<div class="dep-warn red">✖ The deploy job failed. Open it for the log; the change by ${esc(d.mr?.author || d.by)} is the one that didn't get onto staging.</div>` : ''}
+      ${d.status === 'success' && fc.length ? `<div class="dep-warn">⚠ Staging was deployed, but <b>${esc(fc.join(', '))}</b> failed afterwards — staging may be broken.</div>` : ''}
+      ${d.warnings && !fc.length ? `<div style="margin-top:10px;color:var(--faint);font-size:12.5px">The deploy job reported warnings (it's allowed to fail, e.g. a few 502s during the switchover). The new version is live — not a failure.</div>` : ''}
+      ${recent ? `<div class="subh">Earlier deploys</div>${recent}` : ''}
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Waiting to deploy</h3><div class="grow"></div><span class="tag">${waiting.length}</span></div>
+      ${behind}${waitRows || ''}
+      ${waiting.length > 8 ? `<div style="color:var(--faint);font-size:12px;padding-top:8px">…and ${waiting.length - 8} more</div>` : ''}
+    </div>`;
+}
+
+function lastFailCard() {
+  const lf = S.lastFailed;
+  const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
+  if (!lf) return `<div class="stat s-mint">${icon}<div class="num" style="font-size:24px">Never</div><div class="lbl">Last failed</div></div>`;
+  const num = lf.isCurrent ? 'Now' : ago(lf.time).replace(' ago', '');
+  return `<div class="stat click ${lf.isCurrent ? 's-pink' : 's-peach'}" onclick="send('open',{url:'${esc(lf.url)}'})" title="Open pipeline #${lf.id}">${icon}
+    <div class="num" style="font-size:26px">${esc(num)}${lf.isCurrent ? '' : '<span style="font-size:14px;font-weight:600"> ago</span>'}</div>
+    <div class="lbl">Last failed · ${esc(fmtWhen(lf.time))}</div>
+    <div class="sub">${esc(lastFailText(lf) || '#' + lf.id)}</div></div>`;
+}
+
+function renderBuilds() {
+  const rows = S.pipelines.filter(p => p.visible && match(p.id, p.mr?.title, p.mr?.author, p.mr?.merger, p.mr?.iid));
+  $('#builds').innerHTML = rows.length ? rows.map(p => {
+    const mr = p.mr;
+    const title = mr ? esc(mr.title) : p.kind === 'schedule' ? 'Scheduled run' : `Commit ${esc(p.sha.slice(0,8))}`;
+    const who = mr ? `<b>${esc(mr.author)}</b>${mr.merger && mr.merger !== mr.author ? ` · merged by <b>${esc(mr.merger)}</b>` : ''}` : (p.kind === 'schedule' ? 'merge-back-train' : esc(p.source));
+    return `<div class="item ${p.id === S.selected?.id ? 'sel' : ''} ${p.status === 'failed' ? 'failed' : ''}" onclick="send('select',{id:${p.id}})" ondblclick="send('open',{url:'${esc(p.url)}'})">
+      <div class="row1">${fmtWhen(p.created)} ${p.kind === 'schedule' ? '<span class="tag sched">scheduled</span>' : ''}${mr ? `<span class="tag">!${mr.iid}</span>` : ''}<span class="grow"></span>${pill(p.status)}</div>
+      <div class="t">${title}</div>
+      <div class="d">${who}</div>
+      <div class="foot"><span>#${p.id}</span>${p.minutes != null ? `<span>⏱ ${p.minutes} min</span>` : ''}<span>${esc(p.sha.slice(0,8))}</span></div>
+    </div>`; }).join('') : '<div class="empty">No pipelines to show yet.</div>';
+}
+
+function groupStages(jobs) {
+  const m = new Map();
+  for (const j of jobs) { if (!m.has(j.stage)) m.set(j.stage, { name:j.stage, jobs:[], min:j.id }); const s = m.get(j.stage); s.jobs.push(j); s.min = Math.min(s.min, j.id); }
+  const arr = [...m.values()].sort((a, b) => a.min - b.min);
+  for (const s of arr) { s.failed = s.jobs.some(j => j.status === 'failed' && !j.allowFailure); s.running = s.jobs.some(j => ['running','pending','preparing'].includes(j.status)); s.ok = s.jobs.filter(j => j.status === 'success').length; }
+  return arr;
+}
+const rank = j => j.status === 'failed' && !j.allowFailure ? 0 : ['running','pending','preparing'].includes(j.status) ? 1 : j.status === 'failed' ? 2 : 3;
+
+function renderJobs() {
+  const sel = S.selected, p = S.pipelines.find(x => x.id === sel?.id);
+  if (!p) { $('#jobsTitle').textContent = 'Jobs'; $('#summary').innerHTML = ''; $('#stages').innerHTML = '<div class="empty">Pick a build on the left to see its jobs.</div>'; return; }
+  $('#jobsTitle').textContent = `Jobs · #${p.id}`;
+  $('#btnOpenPipe').onclick = () => send('open', { url:p.url });
+  const jobs = sel.jobs || [];
+  const failed = jobs.filter(j => j.status === 'failed' && !j.allowFailure);
+  const manual = jobs.filter(j => j.status === 'manual').map(j => j.name);
+  const running = jobs.filter(j => ['running','pending','preparing'].includes(j.status)).length;
+  const passed = jobs.filter(j => j.status === 'success').length;
+  const mr = p.mr;
+  const who = mr ? `👤 ${esc(mr.author)}${mr.merger && mr.merger !== mr.author ? ` (merged by ${esc(mr.merger)})` : ''} · !${mr.iid} ${esc(mr.title)}` : (p.kind === 'schedule' ? 'Scheduled run (merge-back-train)' : `Commit ${esc(p.sha.slice(0,8))}`);
+  let cls, big;
+  if (!jobs.length) { cls = 'sum-grey'; big = 'Loading jobs…'; }
+  else if (failed.length) { cls = 'sum-red'; big = `✖ ${failed.length} job${failed.length > 1 ? 's' : ''} failed: ${esc(failed.map(j => j.name).join(', '))}`; }
+  else if (running) { cls = 'sum-blue'; big = `⟳ Running — ${passed}/${jobs.length} jobs done`; }
+  else if (p.status === 'success' || p.status === 'manual') { cls = 'sum-green'; big = `✔ All checks passed (${passed} jobs)${manual.length ? ` · waiting on manual: ${esc(manual.join(', '))}` : ''}`; }
+  else { cls = 'sum-grey'; big = `${stLabel(p.status)} — ${passed}/${jobs.length} passed`; }
+  $('#summary').innerHTML = `<div class="summary ${cls}"><div class="big">${big}</div><div class="who">${who}</div></div>`;
+
+  $('#stages').innerHTML = groupStages(jobs).map(s => `
+    <div class="stage ${s.failed ? 'bad' : ''}">
+      <div class="stage-h"><span>${esc(s.name)}</span><span>${s.failed ? '✖ ' : ''}${s.ok}/${s.jobs.length}</span></div>
+      ${s.jobs.slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).map(j => {
+        const c = j.status === 'failed' ? (j.allowFailure ? 'allowed' : 'failed') : j.status === 'success' ? 'success' : ['running','pending','preparing'].includes(j.status) ? 'running' : j.status === 'manual' ? 'manual' : 'other';
+        const ic = { failed:'✕', allowed:'!', success:'✓', running:'⟳', manual:'▶', other:'○' }[c];
+        const label = c === 'allowed' ? 'failed (allowed)' : j.status;
+        return `<div class="job j-${c}" onclick="send('open',{url:'${esc(j.url)}'})" title="${esc(j.name)} — ${esc(label)}${j.reason ? '\nReason: ' + esc(j.reason) : ''}\nClick to open the job log">
+          <div class="ji">${ic}</div><div><div class="jn">${esc(j.name)}</div><div class="js">${esc(label)}${j.duration != null ? ' · ' + dur(j.duration) : ''}</div></div></div>`; }).join('')}
+    </div>`).join('') || '<div class="empty">No jobs.</div>';
+}
+
+const pastel = ['var(--p-blue)', 'var(--p-mint)', 'var(--p-cream)', 'var(--p-lav)'];
+function mrCard(m, i) {
+  const p = m.pipeline;
+  const chip = !p ? '<span class="chip na">Build: older</span>'
+    : p.status === 'failed' ? `<span class="chip fail">✖ Build failed #${p.id}</span>`
+    : ['success','manual'].includes(p.status) ? `<span class="chip ok">✔ Build passed</span>`
+    : `<span class="chip run">⟳ ${stLabel(p.status)}</span>`;
+  const bg = p?.status === 'failed' ? 'var(--p-pink)' : pastel[i % pastel.length];
+  return `<div class="act" style="background:${bg}" onclick="send('open',{url:'${esc(m.url)}'})">
+    ${m.isNew ? '<span class="new">NEW</span>' : ''}
+    <div class="row1">${fmtWhen(m.mergedAt)}<span class="grow"></span><b>!${m.iid}</b></div>
+    <div class="t">${esc(m.title)}</div>
+    <div class="d">Written by <b>${esc(m.author)}</b>${m.merger ? ` · merged by <b>${esc(m.merger)}</b>` : ''}</div>
+    ${chip}</div>`;
+}
+function renderRecent() { $('#recent').innerHTML = S.mrs.filter(m => match(m.title, m.author, m.merger, m.iid)).slice(0, 6).map(mrCard).join('') || '<div class="empty">No merges yet.</div>'; }
+function renderMrs() { $('#mrGrid').innerHTML = S.mrs.filter(m => match(m.title, m.author, m.merger, m.iid)).map(mrCard).join('') || '<div class="empty">No merged MRs found.</div>'; }
+
+function renderLog() {
+  const rows = S.log.filter(e => match(e.title, e.who, e.note, e.kind));
+  const lf = S.lastFailed;
+  const head = lf ? `<div class="lastfail">
+      <div class="lf-ago" style="color:${lf.isCurrent ? 'var(--red)' : 'var(--text)'}">${lf.isCurrent ? 'Failing now' : 'Last failed ' + esc(ago(lf.time))}</div>
+      <div class="lf-d">${esc(fmtWhen(lf.time))} · ${lf.kind === 'schedule' ? 'scheduled run' : 'merge build'} <b>#${lf.id}</b>
+        ${lf.jobs?.length ? `<br>✖ <b>${esc(lf.jobs.join(', '))}</b>` : ''}
+        ${lf.who ? `<br>👤 <b>${esc(lf.who)}</b>` : ''}${lf.mr ? ` · !${lf.mr.iid} ${esc(lf.mr.title)}` : ''}</div>
+      <button class="sbtn" onclick="send('open',{url:'${esc(lf.url)}'})">Open ↗</button></div>` : '';
+  $('#logList').innerHTML = head + (rows.length ? rows.map(e => `
+    <div class="log-item ${e.resolved ? '' : 'open'}">
+      <div class="when">${fmtWhen(e.time)}<br>${e.resolved ? `<span class="status st-passed">Resolved</span>` : `<span class="status st-failed">Open</span>`}</div>
+      <div>
+        <div class="t">${e.kind === 'Staging sync' ? '📧 ' : '🔴 '}${esc(e.title)}${e.hero ? ' <span class="tag">hero</span>' : ''}</div>
+        <div class="who">👤 ${e.who ? `<b>${esc(e.who)}</b>` : '<span style="color:var(--faint)">nobody recorded</span>'}</div>
+        ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
+      </div>
+      <div class="btns">
+        <button class="sbtn" onclick="send('resolve',{id:'${e.id}',on:${!e.resolved}})">${e.resolved ? 'Reopen' : 'Mark resolved'}</button>
+        <button class="sbtn" onclick="editWho('${e.id}')">Who…</button>
+        <button class="sbtn" onclick="editNote('${e.id}')">Note…</button>
+        ${e.url ? `<button class="sbtn" onclick="send('open',{url:'${esc(e.url)}'})">Open ↗</button>` : ''}
+        <button class="sbtn danger" onclick="if(confirm('Delete this entry?')) send('deleteLog',{id:'${e.id}'})">Delete</button>
+      </div>
+    </div>`).join('') : '<div class="empty">Nothing logged yet. 🎉</div>');
+}
+
+// ---------- modal
+let modalOpen = false, modalCb = null;
+function modal(title, text, { value = '', area = false, password = false, ok = 'Save', cancel = true } = {}, cb) {
+  modalOpen = true; modalCb = cb;
+  $('#mTitle').textContent = title; $('#mText').textContent = text; $('#mOk').textContent = ok;
+  $('#mCancel').style.display = cancel ? '' : 'none';
+  const inp = $('#mInput'), ar = $('#mArea');
+  inp.style.display = area ? 'none' : ''; ar.style.display = area ? '' : 'none';
+  inp.type = password ? 'password' : 'text'; inp.value = area ? '' : value; ar.value = area ? value : '';
+  $('#modal').classList.add('show'); setTimeout(() => (area ? ar : inp).focus(), 30);
+}
+function closeModal() { $('#modal').classList.remove('show'); modalOpen = false; }
+$('#mCancel').onclick = closeModal;
+$('#mOk').onclick = () => { const v = $('#mArea').style.display === 'none' ? $('#mInput').value : $('#mArea').value; closeModal(); modalCb?.(v); };
+$('#mInput').onkeydown = e => { if (e.key === 'Enter') $('#mOk').click(); if (e.key === 'Escape') closeModal(); };
+function askToken(first) { modal(first ? 'Connect to GitLab' : 'Change GitLab token', 'Paste a GitLab Personal Access Token with the read_api scope. It is saved encrypted on this PC — you only do this once.', { password:true, ok:'Save token', cancel:!first }, v => v.trim() && send('token', { value:v.trim() })); }
+function logStaging() { modal('Staging sync failed', 'Log the URGENT staging-sync email. Paste the subject or key details (optional):', { area:true, ok:'Log it' }, v => send('staging', { note:v })); }
+function editNote(id) { const e = S.log.find(x => x.id === id); modal('Note', 'Note for this entry:', { area:true, value:e?.note || '' }, v => send('note', { id, value:v })); }
+function editWho(id) { const e = S.log.find(x => x.id === id); modal('Who is accountable?', 'Name the person responsible for this one:', { value:e?.who || '' }, v => send('who', { id, value:v })); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 2600); }
+
+// ---------- wiring
+$('#swHero').onclick = () => send('hero', { on:!S.settings.hero });
+$('#swAlarm').onclick = () => send('alarm', { on:!S.settings.alarm });
+$('#swStartup').onclick = () => send('startup', { on:!S.settings.startup });
+$('#swTaskbar').onclick = () => send('taskbar', { on:!S.settings.taskbar });
+$('#btnSoundPick').onclick = () => send('chooseSound');
+$('#fAlarmLen').onchange = e => send('alarmLength', { seconds:+e.target.value });
+$('#btnSoundPreview').onclick = () => send('previewSound');
+$('#btnSoundDefault').onclick = () => send('defaultSound');
+$('#swDeploys').onclick = () => send('notifyDeploys', { on:!S.staging.notify });
+$('#btnStgEnv').onclick = () => send('stagingEnv', { value:$('#fStgEnv').value });
+$('#swDark').onclick = () => send('theme', { value: document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark' });
+$('#fTheme').onchange = e => send('theme', { value:e.target.value });
+$('#chkSched').onchange = e => send('showScheduled', { on:e.target.checked });
+$('#chkNotify').onchange = e => send('notifyMrs', { on:e.target.checked });
+$('#btnCheck').onclick = () => send('checkNow');
+$('#btnGitlab').onclick = () => S && send('open', { url:`${S.settings.host.replace(/\/$/, '')}/${S.settings.project}/-/pipelines?ref=${encodeURIComponent(S.settings.branch)}` });
+$('#btnStaging').onclick = logStaging; $('#btnStaging2').onclick = logStaging;
+$('#btnClearAll').onclick = () => {
+  const n = S?.log?.length || 0;
+  if (!n) { toast('The Failure log is already empty'); return; }
+  if (confirm(`Clear all ${n} entr${n === 1 ? 'y' : 'ies'} from the Failure log? This can't be undone.`)) send('clearLog', { which:'all' });
+};
+$('#btnClearResolved').onclick = () => {
+  const n = (S?.log || []).filter(e => e.resolved).length;
+  if (!n) { toast('No resolved entries to clear'); return; }
+  if (confirm(`Clear ${n} resolved entr${n === 1 ? 'y' : 'ies'}? Open ones stay.`)) send('clearLog', { which:'resolved' });
+};
+$('#btnToken').onclick = () => askToken(false);
+$('#btnTest').onclick = () => send('testAlarm');
+$('#btnMailSave').onclick = () => { send('mailSave', { user:$('#fMailUser').value, pass:$('#fMailPass').value, from:$('#fMailFrom').value }); $('#fMailPass').value = ''; };
+$('#btnMailCheck').onclick = () => send('mailCheck');
+const installUpdate = () => { if (confirm(`Install ${S.update.latest}? Pipeline Watch will download it and restart (about 10 seconds).`)) send('updateInstall'); };
+$('#btnUpdate').onclick = installUpdate;
+$('#btnUpdInstall').onclick = installUpdate;
+$('#btnUpdCheck').onclick = () => send('updateCheck');
+$('#btnUpdPage').onclick = () => send('open', { url:'https://github.com/Veekash2/Work-Alert-Manager/releases' });
+$('#swUpdAuto').onclick = () => send('updateAuto', { on:!S.update.auto });
+$('#btnGhToken').onclick = () => modal('GitHub token', 'Paste a GitHub token that can read Veekash2/Work-Alert-Manager (fine-grained, Contents: Read-only). Leave empty to remove it.', { password:true, ok:'Save' }, v => send('githubToken', { value:v }));
+$('#btnMailRemove').onclick = () => { if (confirm('Disconnect Gmail? The saved App Password is removed from this PC.')) send('mailRemove'); };
+$('#btnSave').onclick = () => { send('saveSettings', { host:$('#fHost').value, project:$('#fProject').value, branch:$('#fBranch').value, poll:+$('#fPoll').value || 60 }); toast('Saved — checking now'); };
+$('#q').oninput = e => { q = e.target.value.trim().toLowerCase(); render(); };
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#q').focus(); }
+  if ((e.key === 'Escape' || (e.key === 'Enter' && $('#alarmModal').classList.contains('show'))) && S?.state?.alarming && !modalOpen) send('ack');   // Esc (or Enter in the alarm box) stops the alarm
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+window.chrome?.webview?.addEventListener('message', e => {
+  const m = e.data;
+  if (m.type === 'state') { S = m.data; render(); }
+  else if (m.type === 'toast') toast(m.text);
+  else if (m.type === 'go') go(m.page);
+});
+send('ready');
+</script>
+</body>
+</html>

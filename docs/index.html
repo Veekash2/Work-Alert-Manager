@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline Watch</title>
+<meta name="description" content="Pipeline Watch watches your GitLab pipeline, staging deploys and staging-sync emails, and sounds an alarm when something breaks. For Windows and Linux.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#141416; --panel:#1e1e21; --card:#232327; --card2:#1b1b1e; --border:#2f2f35; --border-strong:#3c3c44;
+  --text:#f3f3f5; --muted:#9b9ba5; --faint:#6c6c75;
+  --p-blue:#d7e1ec; --p-mint:#d8e9d1; --p-cream:#fbf0b9; --p-lav:#e4daf4; --p-pink:#f7d3d3; --p-peach:#f8dcc8; --ink:#18181a; --ink-muted:#4a4a52;
+  --green:#3ddc84; --red:#d93636; --blue:#6aa8ff;
+}
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Manrope,"Segoe UI",system-ui,sans-serif; font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased; }
+a { color:inherit; }
+.wrap { max-width:1140px; margin:0 auto; padding:0 24px; }
+code, kbd { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:.9em; }
+code { background:var(--card); border:1px solid var(--border); padding:2px 7px; border-radius:7px; }
+pre { background:#0f0f11; border:1px solid var(--border); border-radius:12px; padding:14px 16px; overflow-x:auto; margin:10px 0 0; font-size:14px; line-height:1.55; }
+pre code { background:none; border:none; padding:0; }
+
+/* nav */
+nav { position:sticky; top:0; z-index:10; background:rgba(20,20,22,.85); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }
+nav .wrap { display:flex; align-items:center; gap:22px; height:64px; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:17px; text-decoration:none; }
+.brand img { width:30px; height:30px; }
+nav .links { display:flex; gap:20px; margin-left:auto; font-weight:600; font-size:14.5px; color:var(--muted); }
+nav .links a { text-decoration:none; } nav .links a:hover { color:var(--text); }
+.btn { display:inline-flex; align-items:center; gap:10px; padding:12px 20px; border-radius:13px; font-weight:700; text-decoration:none; border:1px solid var(--border); background:var(--panel); transition:transform .12s, border-color .12s; }
+.btn:hover { transform:translateY(-1px); border-color:var(--border-strong); }
+.btn.light { background:#f3f3f5; color:#141416; border-color:#f3f3f5; }
+.btn.small { padding:8px 14px; font-size:14px; border-radius:11px; }
+.btn svg { width:19px; height:19px; flex:none; }
+
+/* hero */
+.hero { position:relative; overflow:hidden; border:1px solid var(--border); border-radius:24px; margin-top:28px; padding:56px 48px 52px;
+  background:radial-gradient(120% 140% at 85% 30%, #24452f 0%, #1f2a23 40%, #18191a 75%); }
+.hero::before { content:""; position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px); background-size:34px 34px; mask-image:linear-gradient(90deg,transparent 30%,#000 75%); }
+.hero .txt { position:relative; max-width:600px; z-index:1; }
+.eyebrow { font-size:12.5px; letter-spacing:1.2px; text-transform:uppercase; color:rgba(255,255,255,.55); font-weight:800; }
+.hero h1 { font-size:46px; line-height:1.12; font-weight:600; letter-spacing:-1px; margin:12px 0 16px; }
+.hero p.lead { font-size:18px; color:rgba(255,255,255,.75); margin:0 0 26px; }
+.dl-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+.dl-note { color:rgba(255,255,255,.55); font-size:13.5px; margin-top:14px; }
+.bubbles { position:absolute; right:10px; top:0; bottom:0; width:40%; z-index:1; }
+.bubble { position:absolute; border-radius:50%; display:grid; place-items:center; text-align:center; font-size:12px; font-weight:700; color:#fff;
+  background:radial-gradient(circle at 35% 30%, #4a4a52, #26262b); border:1px solid rgba(255,255,255,.1); box-shadow:0 10px 30px rgba(0,0,0,.35); }
+.bubble .ic { font-size:24px; display:block; color:#7af0a8; }
+.bubble.fail { background:radial-gradient(circle at 35% 30%, #ff6b6b, #a51d1d); } .bubble.fail .ic { color:#fff; }
+
+/* sections */
+section { padding:72px 0 8px; }
+h2 { font-size:32px; font-weight:600; letter-spacing:-.6px; margin:0 0 8px; }
+.sub { color:var(--muted); font-size:17px; margin:0 0 30px; max-width:720px; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+.grid2 { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+.card { border-radius:18px; padding:22px 22px 20px; color:var(--ink); }
+.card h3 { margin:12px 0 6px; font-size:19px; font-weight:700; }
+.card p { margin:0; color:var(--ink-muted); font-size:15px; }
+.card .ic { font-size:26px; }
+.c-blue { background:var(--p-blue); } .c-mint { background:var(--p-mint); } .c-cream { background:var(--p-cream); }
+.c-lav { background:var(--p-lav); } .c-pink { background:var(--p-pink); } .c-peach { background:var(--p-peach); }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:20px; padding:26px; }
+.panel h3 { margin:0 0 6px; font-size:20px; font-weight:600; }
+.panel p { color:var(--muted); margin:6px 0; }
+
+/* steps */
+.steps { counter-reset:s; display:grid; gap:12px; }
+.step { display:grid; grid-template-columns:44px 1fr; gap:14px; align-items:start; background:var(--card2); border:1px solid var(--border); border-radius:16px; padding:16px 18px; }
+.step::before { counter-increment:s; content:counter(s); width:36px; height:36px; border-radius:11px; background:var(--green); color:#0c2416; display:grid; place-items:center; font-weight:800; }
+.step b { font-weight:700; }
+.step p { margin:2px 0 0; color:var(--muted); }
+
+/* alarm demo */
+.alarm-demo { display:grid; grid-template-columns:1.1fr 1fr; gap:22px; align-items:center; }
+.popup { background:#1c1c20; border:1px solid #3a3a42; border-radius:14px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.45); max-width:440px; }
+.popup .bar { height:6px; background:var(--red); animation:flash 1s steps(2) infinite; }
+@keyframes flash { 50% { background:#8e1515; } }
+.popup .in { padding:18px 22px 22px; }
+.popup .t { font-size:20px; font-weight:700; }
+.popup .d { color:#d5d5da; font-size:14.5px; margin:6px 0 4px; }
+.popup .s { color:#8b8b95; font-size:12.5px; margin-bottom:16px; }
+.popup .b { display:inline-flex; gap:8px; background:var(--red); color:#fff; font-weight:800; border-radius:10px; padding:12px 18px; }
+.popup .b2 { display:inline-flex; margin-left:8px; background:#2c2c32; color:#fff; border:1px solid #46464e; border-radius:10px; padding:12px 14px; font-weight:600; font-size:14px; }
+
+/* downloads */
+.dl-card { display:flex; flex-direction:column; gap:10px; }
+.dl-card .os { display:flex; align-items:center; gap:10px; font-size:20px; font-weight:700; }
+.dl-card .os svg { width:26px; height:26px; }
+.files a { display:flex; justify-content:space-between; gap:10px; padding:11px 14px; border:1px solid var(--border); border-radius:12px; text-decoration:none; background:var(--card2); margin-top:8px; }
+.files a:hover { border-color:var(--border-strong); }
+.files a span:last-child { color:var(--faint); font-size:13.5px; white-space:nowrap; }
+.tabs { display:flex; gap:6px; margin-top:16px; }
+.tab { padding:7px 13px; border-radius:10px; border:1px solid var(--border); background:var(--card2); color:var(--muted); font-weight:700; font-size:13.5px; cursor:pointer; }
+.tab.on { background:#f3f3f5; color:#141416; border-color:#f3f3f5; }
+.tabpane { display:none; } .tabpane.on { display:block; }
+
+/* gmail */
+.gmail { background:radial-gradient(120% 140% at 90% 0%, #2a2440 0%, #1e1e24 45%, #18181b 80%); border:1px solid var(--border); border-radius:22px; padding:34px; }
+.bigbtn { display:inline-flex; align-items:center; gap:10px; background:var(--p-lav); color:var(--ink); font-weight:800; padding:14px 22px; border-radius:14px; text-decoration:none; font-size:16px; margin:8px 0 6px; }
+.bigbtn:hover { filter:brightness(1.05); }
+.note { background:rgba(255,192,77,.12); border:1px solid rgba(255,192,77,.4); border-radius:12px; padding:12px 14px; font-size:14.5px; color:var(--text); margin-top:14px; }
+
+/* faq */
+details { background:var(--card2); border:1px solid var(--border); border-radius:14px; padding:14px 18px; margin-bottom:10px; }
+details summary { cursor:pointer; font-weight:700; list-style:none; }
+details summary::after { content:"+"; float:right; color:var(--faint); font-weight:800; }
+details[open] summary::after { content:"–"; }
+details p { color:var(--muted); margin:8px 0 2px; }
+
+footer { border-top:1px solid var(--border); margin-top:80px; padding:28px 0 40px; color:var(--faint); font-size:14px; }
+footer .wrap { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+
+@media (max-width:900px) {
+  .grid3, .grid2, .alarm-demo { grid-template-columns:1fr; }
+  .bubbles { display:none; } .hero { padding:38px 26px; } .hero h1 { font-size:34px; }
+  nav .links { display:none; }
+}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="brand" href="#"><img src="icon.png" alt="">Pipeline Watch</a>
+  <div class="links"><a href="#how">How it works</a><a href="#download">Download</a><a href="#gmail">Gmail setup</a><a href="#linux">Linux</a><a href="#faq">FAQ</a></div>
+  <a class="btn small light" href="#download">Download</a>
+</div></nav>
+
+<main class="wrap">
+  <!-- HERO -->
+  <div class="hero">
+    <div class="txt">
+      <div class="eyebrow">For Windows &amp; Linux · free</div>
+      <h1>Know the moment main goes red.</h1>
+      <p class="lead">Pipeline Watch watches your GitLab pipeline, staging deploys and urgent staging-sync emails — and sounds an alarm when something breaks, with who's accountable one click away.</p>
+      <div class="dl-row">
+        <a class="btn light" id="primaryDl" href="https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/PipelineWatch.exe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          <span id="primaryLabel">Download for Windows</span></a>
+        <a class="btn" href="#download">All downloads</a>
+      </div>
+      <div class="dl-note" id="primaryNote">Windows 10/11 · 64-bit · about 4 MB</div>
+    </div>
+    <div class="bubbles" aria-hidden="true">
+      <div class="bubble" style="left:6%;top:12%;width:104px;height:104px"><div><span class="ic">✓</span>build</div></div>
+      <div class="bubble" style="left:44%;top:4%;width:86px;height:86px"><div><span class="ic">✓</span>quality</div></div>
+      <div class="bubble fail" style="left:68%;top:30%;width:110px;height:110px"><div><span class="ic">✕</span>e2e-tests</div></div>
+      <div class="bubble" style="left:20%;top:58%;width:92px;height:92px"><div><span class="ic">✓</span>deploy</div></div>
+      <div class="bubble" style="left:52%;top:62%;width:80px;height:80px"><div><span class="ic" style="color:#c9b6f5">▶</span>release</div></div>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <h2>Everything on one dashboard</h2>
+    <p class="sub">A calm dashboard that only gets loud when it matters.</p>
+    <div class="grid3">
+      <div class="card c-pink"><div class="ic">🚨</div><h3>Alarm when it breaks</h3><p>A siren (or your own sound), the window pops up and a <b>Dismiss alarm</b> pop-up says what failed. Sounds for 30 seconds by default — you choose.</p></div>
+      <div class="card c-mint"><div class="ic">🧩</div><h3>See which job failed</h3><p>Every stage as a column, failed jobs as red tiles at the top. Click a tile to open its log in GitLab.</p></div>
+      <div class="card c-blue"><div class="ic">👤</div><h3>Who's accountable</h3><p>Every build shows the MR, who wrote it and who merged it. Failures are logged with names.</p></div>
+      <div class="card c-lav"><div class="ic">🚀</div><h3>Staging deploys</h3><p>The last deploy, its checks (smoke tests, DB checks) and how many merges are waiting to be deployed.</p></div>
+      <div class="card c-cream"><div class="ic">📧</div><h3>Urgent emails</h3><p>Reads your Gmail for urgent staging-sync emails and logs and alerts on them — read-only, nothing gets marked as read.</p></div>
+      <div class="card c-peach"><div class="ic">🦸</div><h3>Hero mode</h3><p>On your on-call day, staging problems sound the full alarm too. Switches itself off at midnight.</p></div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="sub">Install it once; it runs quietly in the background from then on.</p>
+    <div class="alarm-demo">
+      <div class="steps">
+        <div class="step"><div><b>Install and add your GitLab token.</b><p>On first start it asks for a GitLab Personal Access Token with the <code>read_api</code> scope. It's saved encrypted on your computer — you enter it once.</p></div></div>
+        <div class="step"><div><b>It checks every minute.</b><p>Merge builds and scheduled runs are judged separately, so a green scheduled run can't hide a failed merge build. Allowed-to-fail warnings don't count as failures.</p></div></div>
+        <div class="step"><div><b>Red? The alarm goes off.</b><p>Sound, window to the front, and the pop-up. Click <b>Dismiss alarm</b>, press <kbd>Esc</kbd>, or click the notification. A failure you've dismissed won't alarm again.</p></div></div>
+        <div class="step"><div><b>It keeps itself up to date.</b><p>New versions show up as an <b>⬆ Update</b> button. One click downloads it, swaps it in and restarts — settings and tokens kept.</p></div></div>
+      </div>
+      <div>
+        <div class="popup" aria-label="Example of the alarm pop-up">
+          <div class="bar"></div>
+          <div class="in">
+            <div class="t">🚨 main pipeline failed</div>
+            <div class="d">#3124452730 failed.<br>Failed jobs: e2e-tests<br>👤 Alex Example (merged by Sam Example)</div>
+            <div class="s">Sounding for 4s · Esc or Enter also dismisses</div>
+            <span class="b">🔕 Dismiss alarm</span><span class="b2">Open dashboard</span>
+          </div>
+        </div>
+        <p style="color:var(--faint);font-size:13.5px;margin-top:12px">The alarm pop-up (example). On Linux it appears inside the app window.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD -->
+  <section id="download">
+    <h2>Download</h2>
+    <p class="sub">Always the latest version. Already have it? Use the <b>⬆ Update</b> button in the app instead.</p>
+    <div class="grid2">
+      <div class="panel dl-card">
+        <div class="os"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Windows</div>
+        <p>Windows 10 or 11, 64-bit. Needs the free <a href="https://dotnet.microsoft.com/download/dotnet/10.0" target="_blank" rel="noopener">.NET 10 Desktop Runtime</a>.</p>
+        <div class="files">
+          <a href="https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/PipelineWatch.exe"><span>⬇ PipelineWatch.exe</span><span>~4 MB</span></a>
+        </div>
+        <p style="font-size:14px">Just run it — no installer. If Windows SmartScreen warns, click <b>More info → Run anyway</b>.</p>
+      </div>
+      <div class="panel dl-card">
+        <div class="os"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-2.2 0-3.5 1.9-3.5 4.6 0 1.5.4 2.5.4 3.4 0 1.1-1.9 2.7-2.9 4.9-.7 1.6-.6 3 .3 3.5-.3.6-.9 1.2-.4 1.9.6.9 2.7.5 4 .9 1 .3 1.7.8 2.6.8s1.4-.5 2.6-.8c1.3-.4 3.4 0 4-.9.5-.7-.1-1.3-.4-1.9.9-.5 1-1.9.3-3.5-1-2.2-2.9-3.8-2.9-4.9 0-.9.4-1.9.4-3.4C15.5 3.9 14.2 2 12 2z"/></svg>Linux</div>
+        <p>64-bit. Ubuntu 22.04+, Debian 12+, Fedora 39+ and similar.</p>
+        <div class="files">
+          <a href="https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/pipelinewatch_amd64.deb"><span>⬇ pipelinewatch_amd64.deb — Ubuntu / Debian</span><span>~31 MB</span></a>
+          <a href="https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/PipelineWatch-linux-x64.tar.gz"><span>⬇ PipelineWatch-linux-x64.tar.gz — any distro</span><span>~32 MB</span></a>
+        </div>
+        <p style="font-size:14px">Install steps are <a href="#linux">below</a>.</p>
+      </div>
+    </div>
+    <p style="color:var(--faint);font-size:14px;margin-top:14px">All versions and release notes: <a href="https://github.com/Veekash2/Work-Alert-Manager/releases" target="_blank" rel="noopener">GitHub Releases</a>.</p>
+  </section>
+
+  <!-- GMAIL -->
+  <section id="gmail">
+    <div class="gmail">
+      <h2>📧 Gmail setup for staging-sync emails</h2>
+      <p class="sub" style="margin-bottom:14px">Optional. To log and alert on urgent staging-sync emails, the app reads your Gmail inbox — <b>read-only</b>, it never marks anything as read. Gmail needs an <b>App Password</b> for this, not your normal password.</p>
+      <a class="bigbtn" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">🔑 Get your App Password → myaccount.google.com/apppasswords</a>
+      <div class="steps" style="margin-top:18px">
+        <div class="step"><div><b>Open the link above</b>, signed in with the Gmail / Google Workspace account that receives the staging emails.<p>If it says the setting isn't available, turn on <b>2-Step Verification</b> first at <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">myaccount.google.com/security</a>, then open the link again.</p></div></div>
+        <div class="step"><div><b>Name it <i>Pipeline Watch</i> and click Create.</b><p>Google shows a 16-letter code (like <code>abcd efgh ijkl mnop</code>). Copy it — it's only shown once.</p></div></div>
+        <div class="step"><div><b>In the app: Settings → Staging sync emails.</b><p>Enter your Gmail address, paste the code into <b>App Password</b> and click <b>Connect &amp; check</b>. The status turns to <b>● Connected</b>.</p></div></div>
+      </div>
+      <div class="note">Gmail says <i>"Application-specific password required"</i>? You pasted your normal password — use the 16-letter App Password. On a work (Google Workspace) account, your admin may need to allow IMAP and App Passwords.</div>
+    </div>
+  </section>
+
+  <!-- LINUX -->
+  <section id="linux">
+    <h2>Installing on Linux</h2>
+    <p class="sub">Pick your system. Same dashboard and features as Windows.</p>
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-t="deb">Ubuntu / Debian</button>
+        <button class="tab" data-t="fedora">Fedora</button>
+        <button class="tab" data-t="other">Other / no sudo</button>
+      </div>
+      <div class="tabpane on" id="t-deb">
+        <p>Download <b>pipelinewatch_amd64.deb</b>, then in a terminal in your Downloads folder:</p>
+        <pre><code>sudo apt install ./pipelinewatch_amd64.deb</code></pre>
+        <p>apt installs everything it needs. Start <b>Pipeline Watch</b> from your app menu.</p>
+      </div>
+      <div class="tabpane" id="t-fedora">
+        <p>Install what it needs, then the app for your user (download <b>PipelineWatch-linux-x64.tar.gz</b> first):</p>
+        <pre><code>sudo dnf install webkit2gtk4.1 libnotify xdg-utils pipewire-utils
+tar xzf PipelineWatch-linux-x64.tar.gz
+cd PipelineWatch-*-linux-x64 &amp;&amp; ./install.sh</code></pre>
+        <p>Start <b>Pipeline Watch</b> from your app menu, or run <code>pipelinewatch</code>.</p>
+      </div>
+      <div class="tabpane" id="t-other">
+        <p>Download <b>PipelineWatch-linux-x64.tar.gz</b>. It installs for your user only (no sudo) and can update itself:</p>
+        <pre><code>tar xzf PipelineWatch-linux-x64.tar.gz
+cd PipelineWatch-*-linux-x64 &amp;&amp; ./install.sh</code></pre>
+        <p>The script tells you if any system package is missing. It needs WebKitGTK 4.1, libnotify, xdg-utils and an audio player (PipeWire, PulseAudio or mpv). Uninstall with <code>./install.sh --uninstall</code>.</p>
+      </div>
+      <p style="font-size:14px;margin-top:16px">On Linux there's no tray icon: closing the window minimises it, and <b>Settings → Quit Pipeline Watch</b> quits.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <h2>Questions</h2>
+    <details><summary>Where are my tokens and passwords stored?</summary><p>Only on your computer, encrypted: with Windows' built-in protection (tied to your Windows account) or, on Linux, with a key only your user can read. They're never in the app download or sent anywhere except GitLab / Gmail.</p></details>
+    <details><summary>Does it keep running when I close the window?</summary><p>Yes — it keeps watching. On Windows it stays on the taskbar and in the tray (right-click the pulse icon by the clock → Exit to quit). On Linux it minimises; quit from Settings.</p></details>
+    <details><summary>Will the alarm keep going off for the same failure?</summary><p>No. Once you dismiss an alarm, the same failure only gets a quiet notification. It alarms again when main breaks in a new way, or after it's been green.</p></details>
+    <details><summary>Can I use my own alarm sound?</summary><p>Yes: Settings → Alarm sound → Choose your own (MP3, WAV and more). You can also set how long it sounds.</p></details>
+    <details><summary>How do updates work?</summary><p>The app checks for a new version when it starts and every 6 hours. When one is out, click <b>⬆ Update</b> — it downloads, swaps itself and restarts. (Installed from the .deb? Install the new .deb instead.)</p></details>
+    <details><summary>Does it start with my computer?</summary><p>Yes, by default — Settings → Start with Windows / at login. It starts minimised.</p></details>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <img src="icon.png" alt="" width="22" height="22"> <span>Pipeline Watch</span>
+  <span style="margin-left:auto"><a href="https://github.com/Veekash2/Work-Alert-Manager/releases" target="_blank" rel="noopener">Releases</a></span>
+</div></footer>
+
+<script>
+// Offer the right download for the visitor's system.
+(function () {
+  const ua = navigator.userAgent, base = 'https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/';
+  const a = document.getElementById('primaryDl'), l = document.getElementById('primaryLabel'), n = document.getElementById('primaryNote');
+  if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
+    const fedora = /Fedora/i.test(ua);
+    a.href = base + (fedora ? 'PipelineWatch-linux-x64.tar.gz' : 'pipelinewatch_amd64.deb');
+    l.textContent = fedora ? 'Download for Linux (.tar.gz)' : 'Download for Linux (.deb)';
+    n.innerHTML = 'Linux · 64-bit · <a href="#linux">install steps</a>';
+  }
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+    document.querySelectorAll('.tabpane').forEach(p => p.classList.toggle('on', p.id === 't-' + t.dataset.t));
+  });
+})();
+</script>
+</body>
+</html>
