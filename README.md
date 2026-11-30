@@ -33,7 +33,7 @@ It starts with Windows (or at login on Linux), hidden in the tray. Closing or mi
 - If Google Workspace blocks IMAP or app passwords for your account, your admin has to allow them.
 
 ## Updates
-The app checks GitHub releases when it starts and every 6 hours. When there's a newer version, click **⬆ Update to vX** in the top bar (or **Settings → Updates → Install**); it swaps the exe and restarts. `PipelineWatch.exe --update` does the same without asking. The repo is private, so the app uses the signed-in GitHub CLI or a GitHub token from **Settings → Updates**.
+The app checks GitHub releases when it starts and every 6 hours. When there's a newer version, click **⬆ Update to vX** in the top bar (or **Settings → Updates → Install**); it swaps the exe and restarts. `PipelineWatch.exe --update` does the same without asking. On Linux this works for both installs: the `.tar.gz` install swaps itself in place, and the `.deb` install downloads the new `.deb` and installs it through apt, asking for your password with the system's normal prompt.
 
 ## Releasing a new version
 Commit and push your changes, then push a version tag:

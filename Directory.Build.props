@@ -2,7 +2,7 @@
   <!-- Shared by the Windows app (PipelineWatch.csproj) and the Linux app (linux/PipelineWatch.Linux.csproj).
        Releases override it from the tag: dotnet publish -p:Version=1.2.3 -->
   <PropertyGroup>
-    <Version>1.0.11</Version>
+    <Version>1.0.12</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

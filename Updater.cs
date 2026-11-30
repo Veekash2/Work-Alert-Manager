@@ -6,7 +6,8 @@ using System.Text.Json;
 
 namespace PipelineWatch;
 
-record ReleaseInfo(string Tag, Version Version, string PageUrl, string? AssetApiUrl, long AssetSize, string Notes, DateTimeOffset? Published);
+record ReleaseInfo(string Tag, Version Version, string PageUrl, string? AssetApiUrl, long AssetSize, string Notes, DateTimeOffset? Published,
+                   string? DebApiUrl = null, long DebSize = 0);
 
 /// <summary>Checks GitHub releases for a newer PipelineWatch.exe and can swap it in place.</summary>
 static class Updater
@@ -14,6 +15,7 @@ static class Updater
     public const string Repo = "Veekash2/Work-Alert-Manager";
     // Each release carries both: the Windows exe and the Linux single-file binary.
     static string AssetName => OperatingSystem.IsWindows() ? "PipelineWatch.exe" : "PipelineWatch-linux-x64";
+    const string DebAssetName = "pipelinewatch_amd64.deb";   // Linux installs from the .deb update through apt
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
 
     public static Version Current
@@ -69,19 +71,25 @@ static class Updater
         resp.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
         var r = doc.RootElement;
-        string? assetUrl = null; long size = 0;
+        string? assetUrl = null, debUrl = null; long size = 0, debSize = 0;
         foreach (var a in r.GetProperty("assets").EnumerateArray())
-            if (a.GetProperty("name").GetString() == AssetName) { assetUrl = a.GetProperty("url").GetString(); size = a.GetProperty("size").GetInt64(); }
+        {
+            var name = a.GetProperty("name").GetString();
+            if (name == AssetName) { assetUrl = a.GetProperty("url").GetString(); size = a.GetProperty("size").GetInt64(); }
+            if (name == DebAssetName) { debUrl = a.GetProperty("url").GetString(); debSize = a.GetProperty("size").GetInt64(); }
+        }
         var tag = r.GetProperty("tag_name").GetString() ?? "";
         return new ReleaseInfo(tag, ParseVersion(tag), r.GetProperty("html_url").GetString() ?? "", assetUrl, size,
             r.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "",
-            r.TryGetProperty("published_at", out var pa) && pa.ValueKind == JsonValueKind.String ? pa.GetDateTimeOffset() : null);
+            r.TryGetProperty("published_at", out var pa) && pa.ValueKind == JsonValueKind.String ? pa.GetDateTimeOffset() : null,
+            debUrl, debSize);
     }
 
     /// <summary>Downloads the new exe and swaps it in. The running exe can be renamed (not overwritten), so:
     /// current → PipelineWatch.old.exe, new → PipelineWatch.exe. Caller then restarts the app.</summary>
     public static async Task<string> Install(ReleaseInfo rel, string token)
     {
+        if (!OperatingSystem.IsWindows() && InstalledFromDeb()) return await InstallDeb(rel, token);
         if (rel.AssetApiUrl == null) throw new Exception($"Release {rel.Tag} has no {AssetName} attached.");
         var exe = Environment.ProcessPath ?? throw new Exception("Can't find my own exe.");
         var dir = Path.GetDirectoryName(exe)!;
@@ -97,9 +105,12 @@ static class Updater
         }
 
         var info = new FileInfo(newPath);
-        var head = new byte[2];
+        var head = new byte[4];
         await using (var f = File.OpenRead(newPath)) _ = await f.ReadAsync(head);
-        if (info.Length < 500_000 || head[0] != 'M' || head[1] != 'Z' || (rel.AssetSize > 0 && info.Length != rel.AssetSize))
+        // Windows programs start with "MZ", Linux ones with 0x7F "ELF".
+        var looksRight = OperatingSystem.IsWindows() ? head[0] == 'M' && head[1] == 'Z'
+                                                     : head[0] == 0x7F && head[1] == 'E' && head[2] == 'L' && head[3] == 'F';
+        if (info.Length < 500_000 || !looksRight || (rel.AssetSize > 0 && info.Length != rel.AssetSize))
         {
             File.Delete(newPath);
             throw new Exception("The download looks broken, so nothing was changed. Try again.");
@@ -122,6 +133,67 @@ static class Updater
         catch { File.Move(oldPath, exe); throw; } // put the original back if anything goes wrong
         return exe;
     }
+
+    // ------------------------------------------------------------------ Linux .deb installs
+    /// <summary>Installed system-wide from the .deb (/opt/pipelinewatch, owned by root): update through apt.</summary>
+    static bool InstalledFromDeb()
+    {
+        var exe = Environment.ProcessPath ?? "";
+        return exe.StartsWith("/opt/pipelinewatch/", StringComparison.Ordinal) && File.Exists("/var/lib/dpkg/info/pipelinewatch.list");
+    }
+
+    /// <summary>Downloads the new .deb and installs it with apt, asking for the admin password through the
+    /// system's normal prompt (pkexec / polkit). apt replaces /opt/pipelinewatch/PipelineWatch; the caller restarts it.</summary>
+    static async Task<string> InstallDeb(ReleaseInfo rel, string token)
+    {
+        if (rel.DebApiUrl == null) throw new Exception($"Release {rel.Tag} has no {DebAssetName} attached.");
+        var exe = Environment.ProcessPath!;
+        var deb = Path.Combine(Path.GetTempPath(), $"pipelinewatch-{rel.Version}.deb");
+        using (var resp = await Http.SendAsync(Req(rel.DebApiUrl, token, "application/octet-stream"), HttpCompletionOption.ResponseHeadersRead))
+        {
+            resp.EnsureSuccessStatusCode();
+            await using var fs = File.Create(deb);
+            await resp.Content.CopyToAsync(fs);
+        }
+        var head = new byte[7];
+        await using (var f = File.OpenRead(deb)) _ = await f.ReadAsync(head);
+        if (System.Text.Encoding.ASCII.GetString(head) != "!<arch>" || (rel.DebSize > 0 && new FileInfo(deb).Length != rel.DebSize))
+        {
+            File.Delete(deb);
+            throw new Exception("The download looks broken, so nothing was changed. Try again.");
+        }
+
+        var installer = OnPath("apt-get") ? new[] { "apt-get", "install", "-y", "--allow-downgrades", deb } : new[] { "dpkg", "-i", deb };
+        string[] cmd;
+        if (Environment.UserName == "root") cmd = installer;
+        else if (OnPath("pkexec")) cmd = new[] { "pkexec" }.Concat(installer).ToArray();
+        else throw new Exception($"Downloaded the update. Install it with:  sudo apt install {deb}");
+
+        var (code, output) = await Task.Run(() => RunAndWait(cmd));
+        if (code is 126 or 127 && cmd[0] == "pkexec") throw new Exception("Update cancelled — the admin password is needed to install it.");
+        if (code != 0)
+        {
+            var lastLine = output.Trim().Split('\n').LastOrDefault() ?? "";
+            throw new Exception($"Installing the update failed (exit {code}). {lastLine}  You can install it with: sudo apt install {deb}");
+        }
+        try { File.Delete(deb); } catch { }
+        return exe;   // same path, now the new version
+    }
+
+    static (int, string) RunAndWait(string[] cmd)
+    {
+        var psi = new ProcessStartInfo(cmd[0]) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in cmd.Skip(1)) psi.ArgumentList.Add(a);
+        psi.Environment["DEBIAN_FRONTEND"] = "noninteractive";
+        using var p = Process.Start(psi)!;
+        var stdout = p.StandardOutput.ReadToEndAsync();
+        var stderr = p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        return (p.ExitCode, stdout.Result + stderr);
+    }
+
+    static bool OnPath(string cmd) =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "/usr/sbin:/usr/bin:/sbin:/bin").Split(':').Any(d => File.Exists(Path.Combine(d, cmd)));
 
     /// <summary>Removes the previous version left behind by an update.</summary>
     public static void CleanupOld()
