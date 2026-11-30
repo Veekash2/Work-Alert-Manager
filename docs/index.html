@@ -248,20 +248,27 @@ footer .wrap { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
         <button class="tab" data-t="other">Other / no sudo</button>
       </div>
       <div class="tabpane on" id="t-deb">
-        <p>Download <b>pipelinewatch_amd64.deb</b>, then in a terminal in your Downloads folder:</p>
-        <pre><code>sudo apt install ./pipelinewatch_amd64.deb</code></pre>
+        <p>In a terminal:</p>
+        <pre><code>cd ~/Downloads
+curl -LO https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/pipelinewatch_amd64.deb
+sudo apt install ./pipelinewatch_amd64.deb</code></pre>
         <p>apt installs everything it needs. Start <b>Pipeline Watch</b> from your app menu.</p>
       </div>
       <div class="tabpane" id="t-fedora">
-        <p>Install what it needs, then the app for your user (download <b>PipelineWatch-linux-x64.tar.gz</b> first):</p>
-        <pre><code>sudo dnf install webkit2gtk4.1 libnotify xdg-utils pipewire-utils
+        <p>Copy these into a terminal — they install what it needs, download the app and install it for your user:</p>
+        <pre><code>sudo dnf install --disablerepo='*debug*' --disablerepo='*testing*' webkit2gtk4.1 libnotify xdg-utils pipewire-utils
+cd ~/Downloads
+curl -LO https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/PipelineWatch-linux-x64.tar.gz
 tar xzf PipelineWatch-linux-x64.tar.gz
 cd PipelineWatch-*-linux-x64 &amp;&amp; ./install.sh</code></pre>
         <p>Start <b>Pipeline Watch</b> from your app menu, or run <code>pipelinewatch</code>.</p>
+        <p style="font-size:14px">dnf says <i>"Failed writing received data to disk"</i>? The disk is probably full — check with <code>df -h / /var</code>, free some space, run <code>sudo dnf clean all</code> and try again.</p>
       </div>
       <div class="tabpane" id="t-other">
-        <p>Download <b>PipelineWatch-linux-x64.tar.gz</b>. It installs for your user only (no sudo) and can update itself:</p>
-        <pre><code>tar xzf PipelineWatch-linux-x64.tar.gz
+        <p>It installs for your user only (no sudo) and can update itself:</p>
+        <pre><code>cd ~/Downloads
+curl -LO https://github.com/Veekash2/Work-Alert-Manager/releases/latest/download/PipelineWatch-linux-x64.tar.gz
+tar xzf PipelineWatch-linux-x64.tar.gz
 cd PipelineWatch-*-linux-x64 &amp;&amp; ./install.sh</code></pre>
         <p>The script tells you if any system package is missing. It needs WebKitGTK 4.1, libnotify, xdg-utils and an audio player (PipeWire, PulseAudio or mpv). Uninstall with <code>./install.sh --uninstall</code>.</p>
       </div>
