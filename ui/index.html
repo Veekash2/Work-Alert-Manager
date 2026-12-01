@@ -383,6 +383,7 @@ h2.sec .hint { font-size:12px; color:var(--faint); font-weight:500; }
           <span></span><div><button class="pill-btn light" id="btnSave">Save & check</button></div>
           <label>GitLab token</label><div><span id="fTok"></span> &nbsp; <button class="sbtn" id="btnToken">Change token…</button></div>
           <label>Theme</label><select id="fTheme"><option>System</option><option>Light</option><option>Dark</option></select>
+          <label>Your data</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><code id="dataFolder" style="font-size:12px;word-break:break-all"></code><button class="sbtn" onclick="send('openDataFolder')">📁 Open folder</button></div>
           <label>Start with Windows</label><div><button class="switch" id="swStartup"></button></div>
           <label>Keep a taskbar button</label><div style="display:flex;align-items:center;gap:12px"><button class="switch" id="swTaskbar"></button><span style="color:var(--faint);font-size:12.5px">Off = closing or minimising hides it in the tray (by the clock) only</span></div>
           <label>Alarm length</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -510,6 +511,7 @@ function render() {
   $('#swAlarm').classList.toggle('on', st.alarm);
   $('#swStartup').classList.toggle('on', st.startup);
   $('#swTaskbar').classList.toggle('on', st.taskbar);
+  $('#dataFolder').textContent = S.dataFolder || '';
   if (document.activeElement !== $('#fAlarmLen')) {
     const len = String(st.alarmSeconds ?? 30);
     if (![...$('#fAlarmLen').options].some(o => o.value === len)) $('#fAlarmLen').add(new Option(`${len} seconds`, len));

@@ -85,8 +85,12 @@ class LogEntry
 
 static class Store
 {
-    // Windows: %APPDATA%\PipelineWatch.  Linux: ~/.config/PipelineWatch (DoNotVerify: ~/.config may not exist yet).
-    static readonly string Dir = Path.Combine(AppDataRoot(), "PipelineWatch");
+    // Where the data lives:
+    //   Windows: a visible "Pipeline Watch data" folder on your Desktop (primary), mirrored to the old hidden
+    //            %APPDATA%\PipelineWatch folder (spare copy). Startup uses whichever copy is most complete.
+    //   Linux:   ~/.config/PipelineWatch (DoNotVerify: ~/.config may not exist yet).
+    static readonly string? SpareDir = OperatingSystem.IsWindows() ? Path.Combine(AppDataRoot(), "PipelineWatch") : null;
+    static readonly string Dir = ResolveDir();
 
     static string AppDataRoot()
     {
@@ -95,6 +99,37 @@ static class Store
         var home = Environment.GetEnvironmentVariable("HOME");
         return string.IsNullOrEmpty(home) ? Path.GetTempPath() : Path.Combine(home, ".config");
     }
+
+    static string ResolveDir()
+    {
+        if (!OperatingSystem.IsWindows()) return Path.Combine(AppDataRoot(), "PipelineWatch");
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.DoNotVerify);
+        if (string.IsNullOrEmpty(desktop)) return SpareDir!;
+        var dir = Path.Combine(desktop, "Pipeline Watch data");
+        try
+        {
+            if (!Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+                // First run with the Desktop folder: bring the existing data over (the old folder stays as a spare copy).
+                if (Directory.Exists(SpareDir))
+                    foreach (var f in Directory.GetFiles(SpareDir))
+                    {
+                        var name = Path.GetFileName(f);
+                        if (name.EndsWith(".tmp") || name.Contains(".unreadable-")) continue;
+                        try { File.Copy(f, Path.Combine(dir, name), false); } catch { }
+                    }
+                File.WriteAllText(Path.Combine(dir, "README.txt"),
+                    "Pipeline Watch keeps its settings and failure log here. Please don't delete this folder.\r\n" +
+                    "Your GitLab token, Gmail App Password and GitHub token are stored encrypted (Windows DPAPI):\r\n" +
+                    "they only work for your Windows account on this PC.\r\n" +
+                    "A spare copy is kept in %APPDATA%\\PipelineWatch.\r\n");
+            }
+            return dir;
+        }
+        catch { return SpareDir!; }   // Desktop not writable: use the old place
+    }
+
     static readonly string SettingsFile = Path.Combine(Dir, "settings.json");
     static readonly string LogFile = Path.Combine(Dir, "log.json");
     static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };
@@ -102,51 +137,135 @@ static class Store
     public static string Folder => Dir;
     public static string PathIn(string fileName) => Path.Combine(Dir, fileName);
 
-    /// <summary>True while the settings file exists but couldn't be read and no backup existed —
-    /// the app is running on defaults and keeps trying to recover the real file.</summary>
+    /// <summary>Appends a line to diagnostics.log in the data folder (kept small).</summary>
+    public static void Diag(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(Dir);
+            var path = Path.Combine(Dir, "diagnostics.log");
+            if (File.Exists(path) && new FileInfo(path).Length > 256 * 1024)
+                File.WriteAllLines(path, File.ReadAllLines(path).TakeLast(500));
+            File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [v{typeof(Store).Assembly.GetName().Version}] {message}{Environment.NewLine}");
+        }
+        catch { }
+    }
+
+    /// <summary>True while every saved copy exists but couldn't be read — the app runs on defaults
+    /// and keeps trying to recover them (and never saves over them).</summary>
     public static bool SettingsFromDefaults { get; private set; }
+
+    // Every place a settings copy may be, best first.
+    static IEnumerable<string> SettingsCandidates()
+    {
+        yield return SettingsFile;
+        yield return BackupOf(SettingsFile);
+        if (SpareDir != null && !string.Equals(SpareDir, Dir, StringComparison.OrdinalIgnoreCase))
+        {
+            yield return Path.Combine(SpareDir, "settings.json");
+            yield return Path.Combine(SpareDir, "settings.backup.json");
+        }
+    }
+
+    // How complete a copy is: the token matters most, then the project, then Gmail.
+    static int Score(Settings s) => (s.TokenProtected != "" ? 4 : 0) + (s.ProjectPath != "" ? 2 : 0) + (s.MailUser != "" ? 1 : 0);
+
+    /// <summary>Reads every saved copy (retrying locked files) and returns the most complete one.</summary>
+    static (Settings? best, string? from, int found, List<string> notes) ReadBestSettings(bool patient)
+    {
+        Settings? best = null; string? from = null; var found = 0; var notes = new List<string>();
+        foreach (var file in SettingsCandidates())
+        {
+            if (!File.Exists(file)) continue;
+            found++;
+            Settings? s = null;
+            for (var attempt = 0; attempt < (patient && file == SettingsFile ? 8 : 2); attempt++)
+            {
+                try
+                {
+                    var text = File.ReadAllText(file);
+                    s = string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<Settings>(text);
+                    if (s == null) notes.Add($"{file}: empty");
+                    break;
+                }
+                catch (JsonException ex) { notes.Add($"{file}: damaged ({ex.Message})"); if (file == SettingsFile) Damaged.Add(file); break; }
+                catch (Exception ex) { notes.Add($"{file}: {ex.GetType().Name} {ex.Message}"); Thread.Sleep(250 * (attempt + 1)); }
+            }
+            if (s == null) { if (file == SettingsFile) Unreadable.Add(file); continue; }
+            if (best == null || Score(s) > Score(best)) { best = s; from = file; }
+        }
+        return (best, from, found, notes);
+    }
 
     public static Settings LoadSettings()
     {
-        var loaded = Load<Settings>(SettingsFile);
-        SettingsFromDefaults = loaded == null && File.Exists(SettingsFile);
-        var s = loaded ?? new Settings();
+        var (best, from, found, notes) = ReadBestSettings(patient: true);
+        SettingsFromDefaults = best == null && found > 0;
+        Diag($"load: {(best != null ? $"using {from} (token={best.TokenProtected != ""}, project='{best.ProjectPath}', gmail={best.MailUser != ""})" : found > 0 ? "NO copy readable - running on defaults, will retry" : "nothing saved yet (first run)")}"
+             + (notes.Count > 0 ? " | " + string.Join(" | ", notes) : ""));
+        var s = best ?? new Settings();
         if (string.IsNullOrWhiteSpace(s.ProjectPath)) s.ProjectPath = Config.DefaultProjectPath;
         if (string.IsNullOrWhiteSpace(s.Host)) s.Host = Config.DefaultHost;
         if (string.IsNullOrWhiteSpace(s.Branch)) s.Branch = Config.DefaultBranch;
         if (string.IsNullOrWhiteSpace(s.Theme)) s.Theme = "System";
+        // The alarm sound moved along with the data folder.
+        if (s.AlarmSoundFile != "" && !File.Exists(s.AlarmSoundFile) && File.Exists(PathIn(Path.GetFileName(s.AlarmSoundFile))))
+            s.AlarmSoundFile = PathIn(Path.GetFileName(s.AlarmSoundFile));
+        else if (s.AlarmSoundFile != "" && SpareDir != null && s.AlarmSoundFile.StartsWith(SpareDir, StringComparison.OrdinalIgnoreCase) && File.Exists(PathIn(Path.GetFileName(s.AlarmSoundFile))))
+            s.AlarmSoundFile = PathIn(Path.GetFileName(s.AlarmSoundFile));
+        // Loaded from a spare/backup copy? Heal the main copy so every place holds the complete settings again.
+        if (best != null && !string.Equals(from, SettingsFile, StringComparison.OrdinalIgnoreCase))
+        {
+            Unreadable.Remove(SettingsFile);
+            Save(SettingsFile, s);
+            Diag($"healed {SettingsFile} from {from}");
+        }
         return s;
     }
+
     public static void SaveSettings(Settings s)
     {
-        // Running on defaults because the real file was unreadable? Recover it first — never wipe saved tokens.
+        // Running on defaults because no copy could be read? Recover first — never wipe saved tokens.
         if (SettingsFromDefaults && !TryRecover(s))
         {
-            if (!Damaged.Contains(SettingsFile)) return;   // only locked: don't touch it, try again later
+            if (!Damaged.Contains(SettingsFile)) { Diag("save skipped: saved copies still unreadable"); return; }
             Unreadable.Add(SettingsFile);                   // genuinely damaged: keep a copy aside, then save fresh
             SettingsFromDefaults = false;
         }
         Save(SettingsFile, s);
     }
 
-    /// <summary>Re-reads the real settings file and copies everything from it into <paramref name="s"/>.</summary>
+    /// <summary>
+    /// Re-reads the saved copies and, if one is more complete than what the app has in memory (e.g. the start-up
+    /// read happened while Windows was still busy), copies it in. Returns true if the app now has good settings.
+    /// </summary>
     public static bool TryRecover(Settings s)
     {
-        if (!SettingsFromDefaults) return true;
+        var current = SettingsFromDefaults ? -1 : Score(s);
+        if (current >= 7) return true;   // already has token, project and Gmail
         try
         {
-            var real = JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsFile));
-            if (real == null) return false;
+            var (best, from, _, _) = ReadBestSettings(patient: false);
+            if (best == null) return !SettingsFromDefaults;
+            if (Score(best) <= current) return true;
             foreach (var p in typeof(Settings).GetProperties())
                 if (p.CanRead && p.CanWrite && !Attribute.IsDefined(p, typeof(JsonIgnoreAttribute)))
-                    p.SetValue(s, p.GetValue(real));
+                    p.SetValue(s, p.GetValue(best));
+            Diag($"recovered settings from {from} (token={best.TokenProtected != ""}, project='{best.ProjectPath}', gmail={best.MailUser != ""})");
             SettingsFromDefaults = false;
             Unreadable.Remove(SettingsFile);
+            Save(SettingsFile, s);   // write the complete settings back everywhere
             return true;
         }
-        catch { return false; }
+        catch { return !SettingsFromDefaults; }
     }
-    public static List<LogEntry> LoadLog() => Load<List<LogEntry>>(LogFile) ?? new List<LogEntry>();
+
+    public static List<LogEntry> LoadLog()
+    {
+        var log = Load<List<LogEntry>>(LogFile);
+        if (log == null && SpareDir != null) log = Load<List<LogEntry>>(Path.Combine(SpareDir, "log.json"));
+        return log ?? new List<LogEntry>();
+    }
     public static void SaveLog(List<LogEntry> l) => Save(LogFile, l);
 
     // Files that exist but couldn't be read at start-up. They're set aside (never overwritten) on the next save.
@@ -195,14 +314,30 @@ static class Store
         if (Unreadable.Remove(file) && File.Exists(file))
             try { File.Copy(file, Path.ChangeExtension(file, $".unreadable-{DateTime.Now:yyyyMMdd-HHmmss}.json"), true); } catch { }
 
+        var json = JsonSerializer.Serialize(value, Opts);
         var tmp = file + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(value, Opts));
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            try { File.Move(tmp, file, true); break; }
-            catch (IOException) when (attempt < 5) { Thread.Sleep(200 * (attempt + 1)); }
+            File.WriteAllText(tmp, json);
+            for (var attempt = 0; ; attempt++)
+            {
+                try { File.Move(tmp, file, true); break; }
+                catch (IOException) when (attempt < 5) { Thread.Sleep(200 * (attempt + 1)); }
+            }
+            try { File.Copy(file, BackupOf(file), true); } catch { } // last good copy
         }
-        try { File.Copy(file, BackupOf(file), true); } catch { } // last good copy
+        catch (Exception ex) { Diag($"save of {Path.GetFileName(file)} to the main folder failed: {ex.Message}"); }
+
+        // Spare copy in the old hidden folder (Windows), so one busy/synced folder can never lose your data.
+        if (SpareDir != null && !string.Equals(SpareDir, Dir, StringComparison.OrdinalIgnoreCase))
+            try
+            {
+                Directory.CreateDirectory(SpareDir);
+                var spare = Path.Combine(SpareDir, Path.GetFileName(file));
+                File.WriteAllText(spare + ".tmp", json);
+                File.Move(spare + ".tmp", spare, true);
+            }
+            catch (Exception ex) { Diag($"spare copy of {Path.GetFileName(file)} failed: {ex.Message}"); }
     }
 }
 

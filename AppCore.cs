@@ -181,6 +181,7 @@ class AppCore
         return new
         {
             platform = _p.PlatformName,
+            dataFolder = Store.Folder,
             settings = new
             {
                 host = s.Host, project = s.ProjectPath, branch = s.Branch, poll = s.PollSeconds,
@@ -306,6 +307,10 @@ class AppCore
                 case "open": _p.OpenUrl(Str("url")); break;
                 case "ack": Acknowledge(); break;
                 case "quit": _p.Quit(); break;
+                case "openDataFolder":
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Store.Folder) { UseShellExecute = true }); }
+                    catch (Exception ex) { Toast("Couldn't open the folder: " + ex.Message); }
+                    break;
                 case "hero": SetHero(On()); break;
                 case "alarm": S.AlarmEnabled = On(); Store.SaveSettings(S); if (!On()) StopAlarm(); Push(); break;
                 case "alarmLength":

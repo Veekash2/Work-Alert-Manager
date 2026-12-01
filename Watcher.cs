@@ -90,7 +90,8 @@ class Watcher
     // ---------------------------------------------------------------- polling
     public async Task Poll()
     {
-        if (Store.SettingsFromDefaults && !Store.TryRecover(S))   // settings file was locked at start-up: pick it up now
+        // If start-up got an incomplete copy (Windows still busy after a restart), pick up the complete saved copy now.
+        if (!Store.TryRecover(S) && Store.SettingsFromDefaults)
         {
             Level = "grey"; Title = "Reading your saved settings…"; Sub = "The settings file is busy — retrying every minute, no need to enter anything again."; Raise(); return;
         }
