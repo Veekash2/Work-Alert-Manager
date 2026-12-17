@@ -27,6 +27,10 @@ It starts with Windows (or at login on Linux), hidden in the tray. Closing or mi
 - In **hero mode**, staging-sync emails, failed staging deploys and staging checks that fail after a deploy also sound the alarm.
 - **Staging deploys:** you get a tray notification when a deploy starts, succeeds or fails, or when a check after the deploy fails. Failures are added to the Failure log, with who deployed and whose change it was. Turn the start/success notifications off in **Settings → Staging deploys**; failures always notify.
 
+## Runners
+- **Runners page:** every runner that ran a job for the project in the last 30 days, with online/offline, last contact and whether it's running a job. It's read from the project's jobs, so it works without the Maintainer role; a runner that never ran a job isn't listed.
+- **Runner on this PC** (Windows, in the sidebar): turns the `gitlab-runner` service in the WSL distro `Ubuntu` off and on. It only appears on a PC that has that service. Off stops the service, so GitLab sees the PC as offline; a running job gets up to 30 minutes to finish, and the runner stays off after a restart until you turn it back on. The state shown is always read from the service.
+
 ## Staging sync emails (Gmail)
 - Go to **Settings → Staging sync emails**. Enter your Gmail address and a Google **App Password**, which you can create at https://myaccount.google.com/apppasswords (it needs 2-Step Verification).
 - Every 2 minutes the app reads your inbox read-only, looking for `[Staging] URGENT` emails (optionally only from a sender you set in **Only from**). It logs each one with the account, how far behind it is and what didn't complete.
@@ -53,6 +57,14 @@ To try the workflow without offering anyone an update, use a tag with a dash, e.
 ## Tokens and secrets
 - The GitLab token, Gmail App Password and GitHub token are saved encrypted (Windows DPAPI, tied to your Windows account) in `%APPDATA%\PipelineWatch\settings.json`. They are never in the repo or the exe.
 - Keep `GitLabToken` in `Config.cs` empty. Anything hardcoded there can be pulled out of the exe, and the release workflow refuses to publish an exe with a token inside.
+
+## Tests
+
+```powershell
+dotnet test tests
+```
+
+They cover the runner switch with a fake command runner, so they never touch a real runner.
 
 ## Building locally
 

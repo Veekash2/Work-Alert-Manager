@@ -62,6 +62,7 @@ class MainForm : Form, IPlatform
     // ------------------------------------------------------------------ IPlatform
     public string PlatformName => "windows";
     public IAlarmSound Sound { get; } = new WinSound();
+    public ICommandRunner? Commands { get; } = new CommandRunner();
 
     public void Post(string json)
     {

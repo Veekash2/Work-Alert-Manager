@@ -98,6 +98,7 @@ sealed class LinuxHost : IPlatform
     // ------------------------------------------------------------------ IPlatform
     public string PlatformName => "linux";
     public IAlarmSound Sound { get; } = new LinuxSound();
+    public ICommandRunner? Commands => null;   // the runner switch controls a runner in WSL on a Windows PC
     public IUiTimer CreateTimer(int intervalMs, Action tick) => new LinuxTimer(_logic, intervalMs, tick);
 
     public void Post(string json) => OnUi(() => _window.SendWebMessage(json));

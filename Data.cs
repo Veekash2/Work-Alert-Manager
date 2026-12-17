@@ -47,6 +47,10 @@ class Settings
     // Alarms you've dismissed: the same failure doesn't sound the alarm again (key → when dismissed).
     public Dictionary<string, DateTimeOffset> DismissedAlarms { get; set; } = new();
 
+    // Runners
+    public bool RunnerSwitchSeen { get; set; }       // this PC has the gitlab-runner service: show its switch, also when it errors
+    public List<KnownRunner> KnownRunners { get; set; } = new(); // runners seen on the project's jobs, so offline ones stay listed
+
     // Updates (GitHub releases)
     public bool AutoCheckUpdates { get; set; } = true;
     public string UpdateNotifiedTag { get; set; } = "";   // tray note shown once per new version
@@ -397,6 +401,43 @@ class MergeRequest
     public string Accountable => Merger != "" && Merger != Who ? $"{Who} (merged by {Merger})" : Who;
 }
 
+/// <summary>A runner the project has used. Its live status is read through its last job: listing a project's
+/// runners needs the Maintainer role, reading jobs doesn't.</summary>
+class KnownRunner
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Type { get; set; } = "";
+    public long LastJobId { get; set; }
+    public DateTimeOffset? LastJobAt { get; set; }
+    [JsonIgnore] public GlRunner? Live { get; set; }
+    [JsonIgnore] public DateTimeOffset? ContactedAt { get; set; }
+}
+
+class GlRunner
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("description")] public string? Description { get; set; }
+    [JsonPropertyName("runner_type")] public string? Type { get; set; }
+    [JsonPropertyName("status")] public string? Status { get; set; }              // online | offline | stale | never_contacted
+    [JsonPropertyName("paused")] public bool Paused { get; set; }
+    [JsonPropertyName("job_execution_status")] public string? Activity { get; set; } // active | idle
+}
+
+class GlRunnerManager
+{
+    [JsonPropertyName("contacted_at")] public DateTimeOffset? ContactedAt { get; set; }
+}
+
+/// <summary>A job, for the runner that ran it.</summary>
+class RunnerJob
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("started_at")] public DateTimeOffset? StartedAt { get; set; }
+    [JsonPropertyName("runner")] public GlRunner? Runner { get; set; }
+    [JsonPropertyName("runner_manager")] public GlRunnerManager? Manager { get; set; }
+}
+
 class PipeRef
 {
     [JsonPropertyName("id")] public long Id { get; set; }
@@ -502,6 +543,10 @@ static class GitLab
         try { return (await Get<PipelineDetail>(s, $"/pipelines/{pipelineId}")).User?.Name ?? ""; }
         catch { return ""; }
     }
+
+    /// <summary>The project's newest jobs, with the runner that ran each.</summary>
+    public static Task<List<RunnerJob>> RecentJobs(Settings s, int page) => Get<List<RunnerJob>>(s, $"/jobs?per_page=100&page={page}");
+    public static Task<RunnerJob> JobRunner(Settings s, long jobId) => Get<RunnerJob>(s, $"/jobs/{jobId}");
 
     public static Task<List<Deployment>> Deployments(Settings s, string env, string? status, int perPage) =>
         Get<List<Deployment>>(s, $"/deployments?environment={Uri.EscapeDataString(env)}&order_by=id&sort=desc&per_page={perPage}" + (status != null ? $"&status={status}" : ""));

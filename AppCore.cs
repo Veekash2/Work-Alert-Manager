@@ -22,6 +22,7 @@ interface IPlatform
     void Quit();
     void Beep();
     IAlarmSound Sound { get; }
+    ICommandRunner? Commands { get; }                      // for the GitLab runner switch; null = not on this system
     IUiTimer CreateTimer(int intervalMs, Action tick);    // ticks on the app's main (UI/logic) thread
 }
 
@@ -54,7 +55,8 @@ class AppCore
     public readonly Watcher W = new();
     public Settings S => W.S;
 
-    readonly IUiTimer _pollTimer, _alarmCap, _testStop, _previewStop, _dayTimer, _updTimer, _updFirst;
+    readonly RunnerSwitch? _runner;   // the GitLab runner on this PC
+    readonly IUiTimer _pollTimer, _alarmCap, _testStop, _previewStop, _dayTimer, _updTimer, _updFirst, _runnerTimer;
     bool _webReady, _alarming, _silenced, _updChecking, _installing;
     DateTime _alarmStarted;
     string _alarmReason = "";
@@ -69,7 +71,13 @@ class AppCore
     public AppCore(IPlatform platform)
     {
         _p = platform;
-        _pollTimer = _p.CreateTimer(60_000, async () => await W.Poll());
+        if (_p.Commands != null) { _runner = new RunnerSwitch(_p.Commands); _runner.Changed += RunnerChanged; }
+        _runnerTimer = _p.CreateTimer(5000, () => _ = _runner?.Refresh(skipIfReading: true));   // only while it starts/stops
+        _pollTimer = _p.CreateTimer(60_000, async () =>
+        {
+            if (S.RunnerSwitchSeen) _ = _runner?.Refresh(skipIfReading: true);
+            await W.Poll();
+        });
         _alarmCap = _p.CreateTimer(1000, AlarmCapTick);
         _testStop = _p.CreateTimer(8000, () => { _testStop.Stop(); if (!W.FailingUnacked) StopAlarm(); });
         _previewStop = _p.CreateTimer(6000, () => { _previewStop.Stop(); if (!_alarming) _p.Sound.Stop(); Push(); });
@@ -138,7 +146,20 @@ class AppCore
         ApplyPollInterval();
         _updFirst.Start();
         _updTimer.Start();
+        _ = _runner?.Refresh();
         _ = W.Poll();
+    }
+
+    void RunnerChanged()
+    {
+        // PCs without this service never show the switch; once seen, it stays and shows errors too.
+        if (!S.RunnerSwitchSeen && (_runner!.State is "on" or "starting" or "finishing" or "off" || _runner.ServiceFailed))
+        {
+            S.RunnerSwitchSeen = true;
+            Store.SaveSettings(S);
+        }
+        if (_runner!.InProgress) { if (!_runnerTimer.Enabled) _runnerTimer.Start(); } else _runnerTimer.Stop();
+        Push();
     }
 
     /// <summary>The dashboard has loaded (called by the platform once its web view is up).</summary>
@@ -199,6 +220,18 @@ class AppCore
             failedJobs = W.FailedJobNames,
             currentFailedUrl = W.CurrentFailed?.WebUrl,
             staging = BuildStaging(),
+            runner = _runner == null || !s.RunnerSwitchSeen ? null : (object)new
+            {
+                state = _runner.State, label = _runner.Label, error = _runner.StateError, commandError = _runner.CommandError,
+                startsWithPc = _runner.StartsWithPc, busy = _runner.Busy, canSwitch = _runner.CanSwitch,
+                confirmOff = RunnerSwitch.ConfirmOff, offNote = RunnerSwitch.OffNote
+            },
+            runners = s.KnownRunners.OrderBy(k => k.Name, StringComparer.OrdinalIgnoreCase).Select(k => new
+            {
+                name = k.Name, shared = k.Type == "instance_type", status = k.Live?.Status ?? "unknown", paused = k.Live?.Paused ?? false,
+                active = k.Live?.Activity == "active", contactedAt = k.ContactedAt, lastJobAt = k.LastJobAt
+            }),
+            runnersError = W.RunnersError,
             update = new
             {
                 current = Updater.Current.ToString(3), latest = _latest?.Tag, available = UpdateAvailable,
@@ -311,6 +344,11 @@ class AppCore
                     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Store.Folder) { UseShellExecute = true }); }
                     catch (Exception ex) { Toast("Couldn't open the folder: " + ex.Message); }
                     break;
+                case "runner":
+                    if (_runner == null) break;
+                    var confirmed = r.TryGetProperty("confirmed", out var cv) && cv.ValueKind == JsonValueKind.True;
+                    await _runner.Set(On(), confirmed);
+                    break;
                 case "hero": SetHero(On()); break;
                 case "alarm": S.AlarmEnabled = On(); Store.SaveSettings(S); if (!On()) StopAlarm(); Push(); break;
                 case "alarmLength":
@@ -342,7 +380,7 @@ class AppCore
                     Toast(On() ? "Pipeline Watch keeps a taskbar button while it runs" : "Closing or minimising now hides it in the tray only");
                     break;
                 case "theme": S.Theme = Str("value"); Store.SaveSettings(S); _p.ApplyTheme(S.Theme); Push(); break;
-                case "checkNow": await W.Poll(); break;
+                case "checkNow": await PollNow(); break;
                 case "saveSettings":
                     W.SaveTarget(Str("host"), Str("project"), Str("branch"), r.TryGetProperty("poll", out var pv) && pv.TryGetDouble(out var pd) ? (int)pd : 60);
                     ApplyPollInterval();
@@ -397,7 +435,11 @@ class AppCore
 
     public void ApplyPollInterval() { _pollTimer.Interval = Math.Max(15, S.PollSeconds) * 1000; _pollTimer.Start(); }
 
-    public async Task PollNow() => await W.Poll();
+    public async Task PollNow()
+    {
+        _ = _runner?.Refresh(skipIfReading: true);
+        await W.Poll();
+    }
 
     // ------------------------------------------------------------------ alarm sound
     void ChooseAlarmSound()

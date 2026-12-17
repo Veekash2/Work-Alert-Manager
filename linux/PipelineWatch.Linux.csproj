@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <!-- Shared with the Windows app -->
-    <Compile Include="..\AppCore.cs;..\Watcher.cs;..\Data.cs;..\MailWatch.cs;..\Updater.cs;..\Config.cs;..\Secrets.cs;..\SirenWav.cs" />
+    <Compile Include="..\AppCore.cs;..\Watcher.cs;..\Data.cs;..\MailWatch.cs;..\Updater.cs;..\Config.cs;..\Secrets.cs;..\SirenWav.cs;..\RunnerSwitch.cs" />
     <EmbeddedResource Include="..\ui\index.html" LogicalName="index.html" />
     <EmbeddedResource Include="icon.png" LogicalName="icon.png" />
   </ItemGroup>

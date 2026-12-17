@@ -33,7 +33,8 @@ a { color:inherit; }
 ::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:10px; border:2px solid transparent; background-clip:padding-box; }
 
 /* ---------- sidebar ---------- */
-.sidebar { width:236px; flex:none; background:var(--sidebar); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:18px 14px; gap:4px; }
+.sidebar { width:236px; flex:none; background:var(--sidebar); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:18px 14px; gap:4px; overflow-y:auto; }
+.sidebar > * { flex-shrink:0; }
 .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; padding:4px 8px 18px; letter-spacing:-.2px; }
 .brand .logo { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,#f3f3f5,#9b9ba5); display:grid; place-items:center; color:#141416; }
 :root[data-theme="light"] .brand .logo { background:linear-gradient(135deg,#151517,#55555f); color:#fff; }
@@ -51,6 +52,10 @@ a { color:inherit; }
 .switch.on { background:var(--green); }
 .switch.on::after { left:19px; }
 .switch.redon.on { background:var(--red-solid); }
+.switch:disabled { opacity:.45; cursor:not-allowed; }
+.toggle-sub { padding:0 10px 6px 39px; margin-top:-4px; font-size:12px; line-height:1.45; color:var(--faint); overflow-wrap:anywhere; }
+.toggle-sub b { font-weight:700; }
+.toggle-sub .wait { color:var(--amber); }
 .sidebar .spacer { flex:1; }
 .profile { border-top:1px solid var(--border); padding:14px 8px 0; margin-top:8px; }
 .profile .p1 { font-weight:700; } .profile .p2 { color:var(--muted); font-size:12px; margin-top:2px; }
@@ -284,9 +289,13 @@ h2.sec .hint { font-size:12px; color:var(--faint); font-weight:500; }
   <button class="nav" data-page="mrs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V11a4 4 0 0 0-4-4h-3"/><path d="M13 5l-2 2 2 2"/></svg>Merged MRs</button>
   <button class="nav" data-page="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Failure log<span class="count" id="openCount" style="display:none"></span></button>
 
+  <button class="nav" data-page="runners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>Runners<span class="count" id="offlineCount" style="display:none"></span></button>
+
   <div class="nav-label">On call</div>
   <div class="toggle-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg><span class="lbl">Hero today</span><button class="switch redon" id="swHero"></button></div>
   <div class="toggle-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="lbl">Alarm on red</span><button class="switch" id="swAlarm"></button></div>
+  <div class="toggle-row" id="runnerRow" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 7a8 8 0 1 0 11.4 0"/></svg><span class="lbl">Runner on this PC</span><button class="switch" id="swRunner" aria-label="GitLab runner on this PC"></button></div>
+  <div class="toggle-sub" id="runnerSub" style="display:none"></div>
   <button class="nav" id="btnStaging"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>Log staging email</button>
 
   <div class="nav-label">Settings</div>
@@ -306,7 +315,7 @@ h2.sec .hint { font-size:12px; color:var(--faint); font-weight:500; }
   <div class="topbar">
     <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="q" placeholder="Search MRs, people, jobs…"><kbd>Ctrl F</kbd></div>
     <div class="grow"></div>
-    <button class="pill-btn upd" id="btnUpdate" style="display:none"></button>
+    <button class="pill-btn" id="btnUpdate"></button>
     <span class="checked" id="lastChecked"></span>
     <button class="pill-btn light" id="btnCheck"><svg id="checkIc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>Check now</button>
     <button class="icon-btn" title="Open pipelines in GitLab" id="btnGitlab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></button>
@@ -355,6 +364,12 @@ h2.sec .hint { font-size:12px; color:var(--faint); font-weight:500; }
     </section>
 
     <!-- MRS -->
+    <section class="page" id="page-runners">
+      <div class="panel-head" style="margin-bottom:6px"><h3 style="font-size:22px">Runners</h3><div class="grow"></div><span class="checked" id="runnersSummary"></span></div>
+      <p style="color:var(--muted);margin:0 0 16px">Every runner that has run a job for this project in the last 30 days, offline ones first. GitLab can keep showing a runner as online for up to about 2 hours after its last contact.</p>
+      <div id="runnerList"></div>
+    </section>
+
     <section class="page" id="page-mrs">
       <div class="panel-head" style="margin-bottom:6px"><h3 style="font-size:22px">Merged MRs</h3><div class="grow"></div><label class="chk"><input type="checkbox" id="chkNotify">Notify me of every merge</label></div>
       <p style="color:var(--muted);margin:0 0 16px">Every MR merged into the branch, who wrote it, who merged it and whether its build passed.</p>
@@ -541,9 +556,10 @@ function render() {
   const u = S.update;
   $('#pfVersion').textContent = `Pipeline Watch v${u.current}`;
   const ub = $('#btnUpdate');
-  ub.style.display = u.available ? '' : 'none';
-  ub.textContent = u.installing ? '⬆ Installing…' : `⬆ Update to ${u.latest}`;
-  ub.disabled = u.installing;
+  ub.classList.toggle('upd', u.available);
+  ub.textContent = u.installing ? '⬆ Installing…' : u.available ? `⬆ Update to ${u.latest}` : u.checking ? 'Checking…' : '⬆ Check for updates';
+  ub.title = u.available ? '' : `You have v${u.current}`;
+  ub.disabled = u.installing || u.checking;
   $('#updStatus').innerHTML = `You have <b>v${esc(u.current)}</b>` +
     (u.checking ? ' · <span style="color:var(--faint)">checking…</span>'
      : u.error ? ` · <span class="bad">${esc(u.error)}</span>`
@@ -595,8 +611,43 @@ function render() {
     $('#amText').textContent = S.state.sub || '';
     $('#amState').textContent = S.state.silenced ? '🔇 Sound stopped — dismiss when you\'ve seen it' : 'Sounding · Esc or Enter also dismisses';
   }
+  renderRunner(); renderRunners();
   renderHero(); renderStats(); renderStaging(); renderBuilds(); renderJobs(); renderRecent(); renderMrs(); renderLog();
   if (st.token === 'missing' && !modalOpen) askToken(true);
+}
+
+// The GitLab runner on this PC. Everything shown comes from the service itself, never from the last click.
+function renderRunner() {
+  const r = S.runner, sw = $('#swRunner');
+  $('#runnerRow').style.display = $('#runnerSub').style.display = r ? '' : 'none';
+  if (!r) return;
+  sw.classList.toggle('on', r.state === 'on');
+  sw.disabled = !r.canSwitch;
+  const cls = { on:'ok', error:'bad', starting:'wait', finishing:'wait' }[r.state] || '';
+  let h = `<b class="${cls}">${esc(r.label)}</b>${r.busy ? ' · working…' : ''}`;
+  if (r.error) h += `<br>${esc(r.error)}`;
+  if (r.commandError) h += `<br><span class="bad">${esc(r.commandError)}</span>`;
+  if (r.state === 'on' && r.startsWithPc === 'disabled') h += '<br>Won\'t start again after a restart.';
+  if (r.state === 'off' && r.startsWithPc === 'enabled') h += '<br>Will start again after a restart.';
+  if (r.state === 'off') h += `<br>${esc(r.offNote)}`;
+  $('#runnerSub').innerHTML = h;
+}
+
+function renderRunners() {
+  const isOff = r => r.status === 'offline' || r.status === 'stale' || r.status === 'never_contacted';
+  const all = S.runners || [], off = all.filter(isOff).length, on = all.filter(r => r.status === 'online').length;
+  $('#offlineCount').style.display = off ? '' : 'none'; $('#offlineCount').textContent = off;
+  $('#offlineCount').title = `${off} offline`;
+  $('#runnersSummary').textContent = all.length ? `${on} online · ${off} offline` : '';
+  const badge = r => r.status === 'online' ? (r.paused ? ['other', 'Paused'] : ['passed', 'Online']) : isOff(r) ? ['failed', r.status === 'stale' ? 'Offline (stale)' : 'Offline'] : ['other', 'Unknown'];
+  const rows = all.filter(r => match(r.name)).sort((a, b) => isOff(b) - isOff(a));
+  $('#runnerList').innerHTML = (S.runnersError ? `<div class="empty bad">Couldn't update the list: ${esc(S.runnersError)}</div>` : '') + (rows.map(r => {
+    const [c, t] = badge(r);
+    return `<div class="log-item ${isOff(r) ? 'open' : ''}" style="grid-template-columns:120px 1fr auto;align-items:center">
+      <div><span class="status st-${c}">${t}</span></div>
+      <div><div class="t">${esc(r.name)}${r.shared ? ' <span class="tag">GitLab shared</span>' : ''}</div>
+        <div class="note">${r.contactedAt ? `Last contact ${ago(r.contactedAt)}` : 'Last contact unknown'}${r.lastJobAt ? ` · last job ${ago(r.lastJobAt)}` : ''}</div></div>
+      <div class="note">${r.status !== 'online' ? '' : r.active ? 'Running a job' : 'Idle'}</div></div>`; }).join('') || (S.runnersError ? '' : '<div class="empty">No runners to show yet.</div>'));
 }
 
 function renderHero() {
@@ -849,6 +900,11 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 // ---------- wiring
 $('#swHero').onclick = () => send('hero', { on:!S.settings.hero });
 $('#swAlarm').onclick = () => send('alarm', { on:!S.settings.alarm });
+$('#swRunner').onclick = () => {
+  const r = S.runner;
+  if (r.state !== 'on') send('runner', { on:true });
+  else if (confirm(r.confirmOff)) send('runner', { on:false, confirmed:true });
+};
 $('#swStartup').onclick = () => send('startup', { on:!S.settings.startup });
 $('#swTaskbar').onclick = () => send('taskbar', { on:!S.settings.taskbar });
 $('#btnSoundPick').onclick = () => send('chooseSound');
@@ -879,7 +935,7 @@ $('#btnTest').onclick = () => send('testAlarm');
 $('#btnMailSave').onclick = () => { send('mailSave', { user:$('#fMailUser').value, pass:$('#fMailPass').value, from:$('#fMailFrom').value }); $('#fMailPass').value = ''; };
 $('#btnMailCheck').onclick = () => send('mailCheck');
 const installUpdate = () => { if (confirm(`Install ${S.update.latest}? Pipeline Watch will download it and restart (about 10 seconds).`)) send('updateInstall'); };
-$('#btnUpdate').onclick = installUpdate;
+$('#btnUpdate').onclick = () => S.update.available ? installUpdate() : send('updateCheck');
 $('#btnUpdInstall').onclick = installUpdate;
 $('#btnUpdCheck').onclick = () => send('updateCheck');
 $('#btnUpdPage').onclick = () => send('open', { url:'https://github.com/Veekash2/Work-Alert-Manager/releases' });

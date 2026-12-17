@@ -96,6 +96,7 @@ class Watcher
             Level = "grey"; Title = "Reading your saved settings…"; Sub = "The settings file is busy — retrying every minute, no need to enter anything again."; Raise(); return;
         }
         _ = CheckMail();   // runs alongside; throttled to every 2 minutes
+        _ = LoadRunners(); // likewise
         if (_polling) return;
         if (string.IsNullOrWhiteSpace(S.ProjectPath)) { Level = "grey"; Title = "Set your GitLab project in Settings"; Sub = ""; Raise(); return; }
         if (S.TokenLocked) { Level = "grey"; Title = "Unlocking your saved GitLab token…"; Sub = "Windows isn't ready yet — retrying every minute, no need to enter it again."; Raise(); return; }
@@ -296,6 +297,60 @@ class Watcher
     // ---------------------------------------------------------------- staging deploys
     static bool JobActive(Job j) => j.Status is "running" or "pending" or "preparing" or "waiting_for_resource";
 
+    // ---------------------------------------------------------------- runners
+    public string? RunnersError;
+    DateTime _nextRunners = DateTime.MinValue;
+    bool _runnersBusy;
+
+    /// <summary>Updates the runner list from the newest jobs. A runner that takes no jobs any more (offline) drops out
+    /// of those, so its status is then read through the last job it ran.</summary>
+    async Task LoadRunners()
+    {
+        if (_runnersBusy || DateTime.Now < _nextRunners || string.IsNullOrWhiteSpace(S.ProjectPath) || string.IsNullOrWhiteSpace(S.EffectiveToken)) return;
+        _runnersBusy = true;
+        _nextRunners = DateTime.Now.AddMinutes(2);
+        var known = S.KnownRunners;
+        try
+        {
+            var save = false;
+            var seen = new HashSet<long>();
+            var pages = known.Count == 0 ? 10 : 1;   // the first time, look further back
+            for (var page = 1; page <= pages; page++)
+            {
+                var jobs = await GitLab.RecentJobs(S, page);
+                foreach (var j in jobs.Where(j => j.Runner != null).OrderByDescending(j => j.Id))
+                {
+                    if (!seen.Add(j.Runner!.Id)) continue;
+                    var k = known.FirstOrDefault(x => x.Id == j.Runner.Id);
+                    if (k == null) { known.Add(k = new KnownRunner { Id = j.Runner.Id }); save = true; }
+                    save |= j.StartedAt - k.LastJobAt > TimeSpan.FromHours(1);   // no need to save every single job
+                    Update(k, j);
+                    k.LastJobId = j.Id;
+                    k.LastJobAt = j.StartedAt ?? k.LastJobAt;
+                }
+                if (jobs.Count < 100) break;
+            }
+            foreach (var k in known.Where(k => !seen.Contains(k.Id)).ToList())
+                try { Update(k, await GitLab.JobRunner(S, k.LastJobId)); }
+                catch (GitLabException) { k.Live = null; }   // job deleted: status unknown until it runs another
+            save |= known.RemoveAll(k => k.LastJobAt < DateTimeOffset.Now.AddDays(-30)) > 0;
+            if (save) Store.SaveSettings(S);
+            RunnersError = null;
+        }
+        catch (Exception ex) { RunnersError = ex.Message; }
+        finally { _runnersBusy = false; }
+        Raise();
+
+        static void Update(KnownRunner k, RunnerJob j)
+        {
+            k.Live = j.Runner;   // null when the runner was removed from GitLab
+            k.ContactedAt = j.Manager?.ContactedAt ?? k.ContactedAt;
+            if (j.Runner == null) return;
+            k.Name = string.IsNullOrWhiteSpace(j.Runner.Description) ? $"#{k.Id}" : j.Runner.Description.Trim();
+            k.Type = j.Runner.Type ?? "";
+        }
+    }
+
     public void ResetDeploys() { StagingEnvName = null; DeploysRun = new(); DeploysWaiting = new(); DeployChain = new(); _chainFor = 0; _nextDeploy = DateTime.MinValue; }
 
     async Task LoadDeploys()
@@ -469,6 +524,7 @@ class Watcher
             S.LastAlertedFailedId = 0; S.LastSeenFinishedId = 0; S.LastMergedAt = null;
             CurrentFailed = null; Pipelines = new(); Mrs = new(); SelectedJobs = new();
             ResetDeploys(); S.DeployAlerted.Clear(); _deployBaselineDone = false;
+            S.KnownRunners = new(); _nextRunners = DateTime.MinValue;
         }
         S.Host = host; S.ProjectPath = project; S.Branch = branch; S.PollSeconds = Math.Clamp(poll, 15, 3600);
         Store.SaveSettings(S);
